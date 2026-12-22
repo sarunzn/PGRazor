@@ -277,7 +277,7 @@ final class SettingsSearch {
         put(DESCRIPTIONS, "Feeding priority", "Which berries your buddy gets, in order.");
         put(DESCRIPTIONS, "Reserve per berry", "Always keeps this many of each berry.");
         put(DESCRIPTIONS, "Shiny Sniper", "Goes to spawns near and far and catches the shiny ones. Needs a Discord sign-in.");
-        put(DESCRIPTIONS, "Shiny Scanner (Experimental)", "Checks Pokémon around you and tells you if one is shiny.");
+        put(DESCRIPTIONS, "Shiny Scanner", "Checks Pokémon around you and tells you if one is shiny.");
         put(DESCRIPTIONS, "Research", "Claims, deletes and catches your field research.");
         put(DESCRIPTIONS, "Halloween 2026", "Options for the Halloween event.");
         put(DESCRIPTIONS, "Go Wild November 2026", "Options for GO Wild Area.");
@@ -386,7 +386,7 @@ final class SettingsSearch {
         put(SYNONYMS, "Rename Pokémon", "nickname name iv tag label rank template");
         put(SYNONYMS, "Storage clean-up", "cleanup duplicates spare transfer weak iv full storage box tag review delete");
         put(SYNONYMS, "Export owned Pokemon", "dump storage pvpoke csv json backup");
-        put(SYNONYMS, "Shiny Scanner (Experimental)", "shiny scan scanner notification");
+        put(SYNONYMS, "Shiny Scanner", "shiny scan scanner notification");
         put(SYNONYMS, "Shiny Sniper", "shiny sniper shundo teleport walk to each pokémon walking non-shiny zorua species background");
     }
 }

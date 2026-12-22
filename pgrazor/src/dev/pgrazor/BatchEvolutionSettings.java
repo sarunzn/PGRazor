@@ -239,10 +239,12 @@ public final class BatchEvolutionSettings {
             boolean busy="scanning".equals(phase)||"running".equals(phase)||"stopping".equals(phase);
             tagInput.setEnabled(!busy);remove.setEnabled(!busy);preview.setEnabled(!busy);
             start.setEnabled(mode==1&&"ready".equals(phase)&&total>0);
-            stop.setEnabled(mode!=0);status.setText(summary());
+            // A ready preview does nothing yet: Start must show, not Stop.
+            stop.setEnabled(mode!=0&&!"ready".equals(phase));status.setText(summary());
         }
     }
     private static String summary() {
+        if("idle".equals(phase))return message;
         String shownPhase=phase.substring(0,1).toUpperCase(Locale.US)+phase.substring(1);
         long seconds=elapsedMs/1000;
         return shownPhase+": "+message+"\nEligible: "+total+"   Completed: "+completed

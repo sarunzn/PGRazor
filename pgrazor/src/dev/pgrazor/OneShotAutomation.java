@@ -11,7 +11,7 @@ public final class OneShotAutomation {
     private static boolean incense,remote,hold;
     private static int nanab,razz,pinapReserve;
     private static boolean pinap;
-    private static String incenseMessage="Not running",remoteMessage="Ready";
+    private static String incenseMessage="Not running",remoteMessage="Not running";
     public static synchronized boolean incenseRunning(){return incense;}
     public static synchronized boolean remoteFeedRunning(){return remote;}
     public static synchronized boolean idleBlocked(){return incense||hold;}
@@ -143,7 +143,7 @@ public final class OneShotAutomation {
         }else if(manual)hold=false;
         if(remote&&(!Control.automationReady()||SystemClock.elapsedRealtime()>=remoteDeadline))stopRemoteFeed();
     }
-    public static synchronized void reset(){if(incense)finishIncense("Session stopped",false);remote=false;hold=false;birdAt=0;token++;remoteMessage="Ready";}
+    public static synchronized void reset(){if(incense)finishIncense("Session stopped",false);remote=false;hold=false;birdAt=0;token++;remoteMessage="Not running";}
     public static synchronized void publish(String kind,String detail){
         try{
             JSONObject data=new JSONObject(detail);

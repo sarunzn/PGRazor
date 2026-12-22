@@ -166,7 +166,12 @@ class Device:
     def switch(self, name):
         """The switch of a settings row; its label is a view of its own."""
         self.scroll_to(name)
-        return next(n for n in self.nodes() if n.kind == 'Switch' and n.desc == name)
+        for _ in range(3):
+            hit = next((n for n in self.nodes() if n.kind == 'Switch' and n.desc == name), None)
+            if hit:
+                return hit
+            self.swipe()  # only the top of the row is on screen
+        raise AssertionError(f'the switch {name!r} is not on the screen')
 
     def screenshot(self, path):
         path.parent.mkdir(parents=True, exist_ok=True)

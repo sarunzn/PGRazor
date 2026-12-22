@@ -75,10 +75,6 @@ import android.widget.TextView;
 final class SettingsUi {
     private SettingsUi() {}
 
-    // ---------------------------------------------------------------- spacing and shape scale
-    /** The widest phone settings column; larger windows move to {@link #contentMaxDp}. */
-    static final int CONTENT_MAX_DP = 620;
-
     // ---------------------------------------------------------------- responsive size classes
     /** Window width buckets, read from the activity configuration so split-screen gets its own class. */
     enum Width { COMPACT, REGULAR, MEDIUM, EXPANDED }
@@ -101,14 +97,6 @@ final class SettingsUi {
             default: return 16;
         }
     }
-    /** Widest readable settings column. Category pages stay single-column for reading order. */
-    static int contentMaxDp(Context context) {
-        switch (width(context)) {
-            case MEDIUM: return 720;
-            case EXPANDED: return 960;
-            default: return CONTENT_MAX_DP;
-        }
-    }
     /** Minimum row height; text can still grow the row when the user enlarges fonts. */
     static int rowMinHeight(Context context) {
         switch (width(context)) {
@@ -120,31 +108,6 @@ final class SettingsUi {
     }
 
     static int dp(Context context, float x) { return Math.round(x * context.getResources().getDisplayMetrics().density); }
-
-    /**
-     * Flips the status/navigation bar glyphs with the palette. The panel draws inside the game's
-     * window, so its bars keep white glyphs unless we ask for dark ones; without this the clock and
-     * battery wash out on the light backdrop.
-     */
-    static void systemBars(android.app.Activity activity, boolean darkIcons) {
-        android.view.Window window = activity.getWindow();
-        if (window == null) return;
-        android.view.View decor = window.getDecorView();
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            // SystemUI reads WindowInsetsController appearance; the legacy flags alone are not
-            // reflected in it on this platform, which leaves the clock white on a light bar.
-            android.view.WindowInsetsController controller = window.getInsetsController();
-            if (controller != null && decor.isAttachedToWindow()) {
-                int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(darkIcons ? mask : 0, mask);
-            }
-        }
-        int flags = decor.getSystemUiVisibility();
-        int mask = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        int next = darkIcons ? flags | mask : flags & ~mask;
-        if (next != flags) decor.setSystemUiVisibility(next);
-    }
 
     // ---------------------------------------------------------------- type
 

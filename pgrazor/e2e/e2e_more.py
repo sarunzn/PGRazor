@@ -71,20 +71,20 @@ class TaskListTests(DialogCase):
         return [n.split('. ')[0] for n in self.rows('LinearLayout') if '. ' in n]
 
     def test_every_task_opens(self):
-        self.app.launch('tasks'); self.app.wait('Automation'); names = self.names()
+        self.app.launch('tasks'); self.app.wait('Daily'); names = self.names()
         self.assertGreaterEqual(len(names), 17)
         for name in names:
             with self.subTest(task=name):
-                self.app.launch('tasks'); self.app.wait('Automation')
+                self.app.launch('tasks'); self.app.wait('Daily')
                 self.app.tap(self.app.scroll_to(re.compile('^' + re.escape(name) + r'\. ')))
-                self.app.wait_gone('Automation'); self.app.wait('Close')
+                self.app.wait_gone('Automations tab'); self.app.wait('Close')
                 self.assertFalse(self.app.crashes())
 
 
 class ShapeTests(DialogCase):
     """Every dialog in landscape and with large text: its close button stays reachable."""
     SCREENS = ('raid', 'gym', 'max', 'rocket', 'dailies', 'tour', 'walk', 'rename', 'cleanup', 'medals', 'hunter', 'plan', 'history',
-               'profiles', 'friends', 'gifts', 'training', 'gymplan', 'sniper', 'scanner', 'research', 'buddy', 'catch', 'events', 'cooldown', 'tasks')
+               'profiles', 'friends', 'gifts', 'training', 'gymplan', 'sniper', 'scanner', 'research', 'buddy', 'catch', 'events', 'cooldown')
 
     def inside(self):
         for screen in self.SCREENS:

@@ -150,7 +150,7 @@ public final class PreviewActivity extends Activity {
             case "gymplan": GymAutomationSettings.show(this); break;
             case "incense": AutomationPanel.showIncense(this); break;
             case "feeding": AutomationPanel.showRemoteFeed(this); break;
-            case "tasks": AutomationPanel.show(this); break;
+            case "tasks": Control.openAutomations(); break;
             case "running": AutomationPanel.showRunning(this); break;
             case "research": ResearchSettings.show(this); break;
             case "buddy": BuddyEmotionSettings.show(this); break;

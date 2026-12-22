@@ -11,8 +11,8 @@ import android.widget.*;
 import java.util.Locale;
 
 /**
- * The full-screen PGRazor settings body: a home screen of icon rows, one per category, each opening
- * a page that holds that category's switches, checkboxes, status captions and groups, plus their
+ * The Settings and Automations tabs of the {@link RazorSheet}: a list of icon rows, one per category, each
+ * opening a page that holds that category's switches, checkboxes, status captions and groups, plus their
  * construction and per-frame refresh. Extracted from {@link Pad}, which keeps overlay
  * attachment/lifecycle, the launcher/quick menu and the joystick. This panel never touches those
  * overlays directly; the few cross-cutting actions it triggers go through {@link Host} so Pad's
@@ -34,18 +34,20 @@ final class SettingsPanel {
         /** Open the coordinates & speed editor (tied to engine/joystick state Pad owns). */
         void editLocation();
         void overlayPositions();
+        /** Closes the sheet, before a task opens its own window. */
+        void close();
     }
 
     private final Activity activity;
     private final Host host;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final java.util.List<AlertDialog> itemDialogs = new java.util.ArrayList<>();
-    private final LinearLayout panel, content, body, home, results;
+    private final LinearLayout panel, body, home, results;
     private final ScrollView bodyScroll;
-    private TextView coords, speedReadout, homeStatus;
-    private View closeIcon, themeIcon, backIcon;
-    private TextView title, versionLabel;
-    private SettingsUi.Dot homeDot;
+    private TextView versionLabel;
+    /** The task list of the Automations tab. */
+    private AutomationPanel.TaskList taskList;
+    private Runnable pageChanged=()->{};
     private LinearLayout updateRow;
     private TextView updateTitle, updateDetail;
     private Switch darkSwitch;
@@ -60,8 +62,7 @@ final class SettingsPanel {
     private EditText searchField;
     private View clearSearch;
     private String searchQuery="";
-    private boolean suppressSearch, shortWindow;
-    private int lastContentWidth=-1;
+    private boolean suppressSearch;
     // Category navigation: one home row and one page per category; current is -1 on the home screen.
     private final java.util.List<LinearLayout> pages=new java.util.ArrayList<>(), homeRows=new java.util.ArrayList<>();
     private final java.util.List<RowList> rowLists=new java.util.ArrayList<>();
@@ -76,7 +77,6 @@ final class SettingsPanel {
     private int[] pageCounts={};
     /** The colour of the page that is being built. */
     private Hue hue=Hue.APP;
-    private HomeList homeTarget;
     private int current=-1, homeScroll;
     private Switch incubatorSwitch, eggPreviewSwitch;
     private Button incubatorPriority;
@@ -172,57 +172,6 @@ final class SettingsPanel {
         }
     }
 
-    /**
-     * Category rows on the home screen: one column on phones and two once the content is wide
-     * enough. Pairs are measured together so the two cards in a row stay the same height.
-     */
-    private final class HomeList extends ViewGroup {
-        HomeList(){super(activity);}
-        private boolean twoColumns(int width){return getChildCount()>1&&width>=dp(560);}
-        private int columnWidth(int width,boolean two){return two?(width-dp(Theme.SPACE_3))/2:width;}
-        private int measureChildAt(int index,int width){
-            View child=getChildAt(index);
-            child.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
-            return child.getMeasuredHeight();
-        }
-        @Override protected void onMeasure(int widthSpec,int heightSpec){
-            int width=MeasureSpec.getSize(widthSpec);
-            if(MeasureSpec.getMode(widthSpec)==MeasureSpec.UNSPECIFIED)width=getResources().getDisplayMetrics().widthPixels;
-            boolean two=twoColumns(width);int column=columnWidth(width,two);int height=0;
-            if(two){
-                for(int i=0;i<getChildCount();i+=2){
-                    int pair=Math.max(measureChildAt(i,column),i+1<getChildCount()?measureChildAt(i+1,column):0);
-                    height+=pair;if(i+2<getChildCount())height+=dp(Theme.SPACE_2);
-                }
-            }else{
-                for(int i=0;i<getChildCount();i++){
-                    height+=measureChildAt(i,column);if(i+1<getChildCount())height+=dp(Theme.SPACE_2);
-                }
-            }
-            setMeasuredDimension(resolveSize(width,widthSpec),resolveSize(height,heightSpec));
-        }
-        @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
-            int width=right-left;boolean two=twoColumns(width);int column=columnWidth(width,two);int y=0;
-            if(two){
-                for(int i=0;i<getChildCount();i+=2){
-                    View first=getChildAt(i),second=i+1<getChildCount()?getChildAt(i+1):null;
-                    int height=Math.max(first.getMeasuredHeight(),second==null?0:second.getMeasuredHeight());
-                    first.layout(0,y,column,y+height);
-                    if(second!=null)second.layout(column+dp(Theme.SPACE_3),y,column+dp(Theme.SPACE_3)+column,y+height);
-                    y+=height;if(i+2<getChildCount())y+=dp(Theme.SPACE_2);
-                }
-            }else{
-                for(int i=0;i<getChildCount();i++){
-                    View child=getChildAt(i);int height=child.getMeasuredHeight();
-                    child.layout(0,y,column,y+height);y+=height;if(i+1<getChildCount())y+=dp(Theme.SPACE_2);
-                }
-            }
-        }
-        @Override protected ViewGroup.LayoutParams generateDefaultLayoutParams(){
-            return new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-    }
-
     /** One titled card of rows: a quiet label above a surface with a hairline border. */
     private LinearLayout group(LinearLayout owner,String label){
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
@@ -272,39 +221,6 @@ final class SettingsPanel {
         owner.addView(t);captions.add(t);return t;
     }
 
-    /** Shows the destination theme: golden sun in dark mode, indigo moon in light mode. */
-    private final class ThemeIcon extends View {
-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        ThemeIcon(Context c){super(c);setFocusable(true);setClickable(true);setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Theme.rippleColor()),null,rounded(0xffffffff,24)));}
-        protected void onDraw(Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f;
-            // One neutral glyph: the action changes the theme, it is not a second status colour.
-            paint.setColor(muted());paint.setStyle(Paint.Style.FILL);paint.setStrokeWidth(dp(2));paint.setStrokeCap(Paint.Cap.ROUND);
-            if(Control.darkTheme()){
-                c.drawCircle(x,y,dp(5),paint);
-                for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine(x+(float)Math.cos(a)*dp(8),y+(float)Math.sin(a)*dp(8),x+(float)Math.cos(a)*dp(11),y+(float)Math.sin(a)*dp(11),paint);}
-            }else{
-                Path moon=new Path();moon.addCircle(x,y,dp(10),Path.Direction.CW);
-                Path cut=new Path();cut.addCircle(x+dp(6),y-dp(4),dp(9),Path.Direction.CW);moon.op(cut,Path.Op.DIFFERENCE);c.drawPath(moon,paint);
-            }
-        }
-    }
-    /** A clean close affix: a small X drawn inside a 48dp hitbox. */
-    private final class CloseIcon extends View {
-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        CloseIcon(Context c){super(c);setContentDescription("Close PGRazor settings");setFocusable(true);setClickable(true);
-            setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Theme.rippleColor()),null,rounded(0xffffffff,24)));}
-        protected void onDraw(Canvas c){super.onDraw(c);float cx=getWidth()/2f,cy=getHeight()/2f,r=dp(8);paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(dp(2));paint.setColor(muted());c.drawLine(cx-r,cy-r,cx+r,cy+r,paint);c.drawLine(cx-r,cy+r,cx+r,cy-r,paint);}
-    }
-
-    /** A drawn back chevron inside a 48dp hitbox; shown only while a category page is open. */
-    private final class BackIcon extends View {
-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        BackIcon(Context c){super(c);setContentDescription("Back to all settings");setFocusable(true);setClickable(true);
-            setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Theme.rippleColor()),null,rounded(0xffffffff,24)));}
-        protected void onDraw(Canvas c){super.onDraw(c);float cx=getWidth()/2f,cy=getHeight()/2f,r=dp(7);paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(dp(2));paint.setColor(accent());
-            Path p=new Path();p.moveTo(cx+r/2,cy-r);p.lineTo(cx-r/2,cy);p.lineTo(cx+r/2,cy+r);c.drawPath(p,paint);}
-    }
-
     private View tile(IconTile tile){View v=IconTile.view(activity,tile);tiles.add(v);return v;}
     private android.graphics.drawable.Drawable heroBackground(Hue of){return SettingsUi.rounded(activity,Theme.hueSoft(of),Theme.RADIUS_CARD);}
 
@@ -313,7 +229,7 @@ final class SettingsPanel {
      * opens. Content is built directly into the returned page container.
      */
     private LinearLayout page(String icon,Hue pageHue,String label,String about){
-        final int index=pages.size();hue=pageHue;
+        final int index=pages.size();hue=pageHue;final boolean tab=index==AUTOMATIONS; // It has its own tab: no row in the list and no card at the top.
         LinearLayout row=new LinearLayout(activity);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(68));
         row.setPadding(dp(14),dp(10),dp(10),dp(10));row.setClickable(true);row.setFocusable(true);
         row.setBackground(SettingsUi.ripple(SettingsUi.cardBackground(activity)));
@@ -325,7 +241,7 @@ final class SettingsPanel {
         LinearLayout.LayoutParams summaryParams=new LinearLayout.LayoutParams(-1,-2);summaryParams.topMargin=dp(4);texts.addView(summary,summaryParams);
         row.addView(texts,new LinearLayout.LayoutParams(0,-2,1f));
         SettingsUi.Chevron chevron=new SettingsUi.Chevron(activity);row.addView(chevron,new LinearLayout.LayoutParams(dp(24),dp(24)));
-        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);(homeTarget==null?home:homeTarget).addView(row,rowParams);
+        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(Theme.SPACE_2);if(!tab)home.addView(row,rowParams);
         row.setOnClickListener(v->open(index));
         LinearLayout content=new LinearLayout(activity);content.setOrientation(LinearLayout.VERTICAL);content.setVisibility(View.GONE);content.setPadding(0,0,0,dp(24));body.addView(content);
         LinearLayout hero=new LinearLayout(activity);hero.setGravity(Gravity.CENTER_VERTICAL);hero.setPadding(dp(16),dp(14),dp(16),dp(14));hero.setBackground(heroBackground(pageHue));
@@ -333,7 +249,7 @@ final class SettingsPanel {
         LinearLayout heroTexts=new LinearLayout(activity);heroTexts.setOrientation(LinearLayout.VERTICAL);heroTexts.setPadding(dp(14),0,0,0);
         TextView heroAbout=text(about,(int)Theme.TYPE_BODY,ink());heroAbout.setLineSpacing(0,1.25f);heroTexts.addView(heroAbout);
         TextView heroCount=text("",(int)Theme.TYPE_META,Theme.hue(pageHue));heroCount.setTypeface(Theme.medium());heroCount.setTag(SettingsUi.TAG_TINT,pageHue);heroTexts.addView(heroCount);
-        hero.addView(heroTexts,new LinearLayout.LayoutParams(0,-2,1f));content.addView(hero);
+        hero.addView(heroTexts,new LinearLayout.LayoutParams(0,-2,1f));if(!tab)content.addView(hero);
         pages.add(content);pageTitles.add(label);homeRows.add(row);homeNames.add(name);pageSummaries.add(summary);
         pageHues.add(pageHue);pageIcons.add(icon);heroes.add(hero);heroCounts.add(heroCount);
         return content;
@@ -342,9 +258,10 @@ final class SettingsPanel {
     private void decorateRows(){
         pageCounts=new int[pages.size()];
         for(int i=0;i<pages.size();i++){
-            int n=i==AUTOMATIONS?SettingRows.decorateTasks(activity,pages.get(i),pageIcons.get(i),pageHues.get(i)):SettingRows.decorate(activity,pages.get(i),pageIcons.get(i),pageHues.get(i));
+            if(i==AUTOMATIONS){for(int j=0;j<pages.get(i).getChildCount();j++){View part=pages.get(i).getChildAt(j);if(part!=taskList.view())SettingRows.decorateTasks(activity,part,pageIcons.get(i),pageHues.get(i));}continue;}
+            int n=SettingRows.decorate(activity,pages.get(i),pageIcons.get(i),pageHues.get(i));
             if(i==APP)n-=quickMenuChoices.length+RailSettings.COUNT; // Menu entries are a list to arrange, not settings.
-            pageCounts[i]=n;heroCounts.get(i).setText(n+(i==AUTOMATIONS?" tasks":" settings"));
+            pageCounts[i]=n;heroCounts.get(i).setText(n+" settings");
         }
     }
     static final int MOVE=0,CATCH=1,KEEP=2,EXPLORE=3,BATTLE=4,SOCIAL=5,AUTOPILOT=6,AUTOMATIONS=7,APP=8;
@@ -375,7 +292,7 @@ final class SettingsPanel {
         (needsBall?ballNotes:summaryNotes).add(note);
     }
     /** Shows the home screen (index -1) or one category page, keeping the home scroll position for the way back. */
-    private void open(int index){
+    void open(int index){
         hideKeyboard();
         if(current<0&&index>=0)homeScroll=bodyScroll.getScrollY();
         clearQuery();
@@ -384,46 +301,13 @@ final class SettingsPanel {
         home.setVisibility(index<0?View.VISIBLE:View.GONE);
         for(int i=0;i<pages.size();i++)pages.get(i).setVisibility(i==index?View.VISIBLE:View.GONE);
         searchBar.setVisibility(index<0?View.VISIBLE:View.GONE);
-        set(title,index<0?"PGRazor":pageTitles.get(index));
-        backIcon.setVisibility(index<0?View.GONE:View.VISIBLE);
-        // The theme toggle and version make room for the longer page titles; theme is also under App.
-        themeIcon.setVisibility(index<0?View.VISIBLE:View.GONE);versionLabel.setVisibility(index<0&&!shortWindow?View.VISIBLE:View.GONE);
         final int y=index<0?homeScroll:0;bodyScroll.post(()->bodyScroll.scrollTo(0,y));
+        pageChanged.run();
     }
 
     SettingsPanel(Activity activity, Host host) {
         this.activity = activity; this.host = host;
-        android.content.res.Configuration config=activity.getResources().getConfiguration();
-        // Short windows (a phone in landscape) keep only the controls that navigate; version and
-        // the community footer move out of the way so the scrolling body keeps a usable viewport.
-        shortWindow=config.screenHeightDp>0&&config.screenHeightDp<480;
-        int gutter=dp(SettingsUi.gutter(activity));
-        panel = new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(gutter, dp(8), gutter, dp(12));
-        panel.setBackgroundColor(Theme.bg());
-        content = new LinearLayout(activity); content.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(content,new LinearLayout.LayoutParams(-1,-1));
-        // Full-screen settings header: back (on a category page), title, theme and close controls.
-        LinearLayout header = new LinearLayout(activity); header.setOrientation(LinearLayout.HORIZONTAL); header.setGravity(Gravity.CENTER_VERTICAL); header.setMinimumHeight(dp(56));
-        backIcon = new BackIcon(activity); backIcon.setVisibility(View.GONE); header.addView(backIcon, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        backIcon.setOnClickListener(v -> open(-1));
-        // Title and version stack so the title keeps its width on small phones.
-        LinearLayout titles = new LinearLayout(activity); titles.setOrientation(LinearLayout.VERTICAL); titles.setGravity(Gravity.CENTER_VERTICAL);
-        title = text("PGRazor", (int)Theme.TYPE_TITLE, ink()); title.setTypeface(Theme.medium()); title.setPadding(dp(4), 0, 0, 0);
-        title.setMaxLines(2); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setGravity(Gravity.CENTER_VERTICAL);
-        titles.addView(title, new LinearLayout.LayoutParams(-1, -2));
-        versionLabel = text(versionText(), (int)Theme.TYPE_MICRO, Theme.faint());
-        versionLabel.setTypeface(Theme.mono());
-        versionLabel.setSingleLine(true); versionLabel.setGravity(Gravity.CENTER_VERTICAL);
-        versionLabel.setPadding(dp(4), dp(1), dp(6), 0);
-        versionLabel.setContentDescription("PGRazor version " + BuildVersion.NAME);
-        captions.add(versionLabel);
-        titles.addView(versionLabel, new LinearLayout.LayoutParams(-2, -2));
-        if(shortWindow)versionLabel.setVisibility(View.GONE);
-        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
-        themeIcon = new ThemeIcon(activity); header.addView(themeIcon,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        themeIcon.setOnClickListener(v -> {Control.setDarkTheme(!Control.darkTheme());host.applyTheme();});
-        closeIcon = new CloseIcon(activity); header.addView(closeIcon, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        content.addView(header);
+        panel = new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(SettingsUi.gutter(activity)), 0, dp(SettingsUi.gutter(activity)), 0);
 
         // Search sits at the top of Settings, above the scrolling body, so it is always one tap away.
         searchBar = new LinearLayout(activity); searchBar.setOrientation(LinearLayout.HORIZONTAL); searchBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -448,52 +332,37 @@ final class SettingsPanel {
             public void onTextChanged(CharSequence s,int start,int before,int count){}
             public void afterTextChanged(android.text.Editable s){if(!suppressSearch)applySearch(s.toString());}
         });
-        LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,-2);searchParams.bottomMargin=dp(12);content.addView(searchBar,searchParams);
+        LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,-2);searchParams.bottomMargin=dp(8);panel.addView(searchBar,searchParams);
 
         body = new LinearLayout(activity); body.setOrientation(LinearLayout.VERTICAL);
         bodyScroll = new ScrollView(activity); bodyScroll.setFillViewport(false); bodyScroll.setVerticalScrollBarEnabled(false);
         bodyScroll.addView(body, new ScrollView.LayoutParams(-1,-2));
-        content.addView(bodyScroll, new LinearLayout.LayoutParams(-1,0,1));
+        panel.addView(bodyScroll, new LinearLayout.LayoutParams(-1,0,1));
 
-        // Home screen: the live telemetry card, then grouped category cards.
+        // The list of pages, in groups. Location, speed and stats are in the sheet's header and on its Home tab.
         home = new LinearLayout(activity); home.setOrientation(LinearLayout.VERTICAL); body.addView(home);
         buildUpdateRow();
-        buildTelemetryCard();
-        homeTarget=homeGroup("While you play");
+        homeGroup("While you play");
         buildLocationPage();
         buildCatchingPage();
         buildPokemonPage();
         buildExplorePage();
         buildBattlesPage();
         buildSocialPage();
-        homeTarget=homeGroup("Plays for you");
+        homeGroup("Plays for you");
         buildGoPlusPage();
         buildAutomationPage();
-        homeTarget=homeGroup("PGRazor");
+        homeGroup("PGRazor");
         buildAppPage();   // last: its Diagnostics group collects status lines created by the pages above
-        homeTarget=null;
+        versionLabel=text(versionText(),(int)Theme.TYPE_MICRO,Theme.faint());versionLabel.setTypeface(Theme.mono());versionLabel.setGravity(Gravity.CENTER);
+        versionLabel.setContentDescription("PGRazor version "+BuildVersion.NAME);versionLabel.setPadding(0,dp(12),0,dp(16));captions.add(versionLabel);home.addView(versionLabel);
         markNew();
         decorateRows();
         results = new LinearLayout(activity); results.setOrientation(LinearLayout.VERTICAL); results.setVisibility(View.GONE); body.addView(results);
 
-        // Closing the full-screen settings panel simply returns to the game (or the quick menu on the next tap).
-        closeIcon.setOnClickListener(v -> { hideKeyboard(); hide(); });
-        // The settings panel is a full-screen modal now; it consumes taps so the game behind it stays inert.
-        panel.setClickable(true);
-        // The column stops growing on tablets and stays centred instead of stretching rows across the screen.
-        panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,orr,ob)->updateContentWidth());
-        updateContentWidth();
     }
 
-    private void updateContentWidth(){
-        int width=panel.getWidth()-panel.getPaddingLeft()-panel.getPaddingRight();
-        if(width<=0)return;
-        int extra=Math.max(0,(width-dp(SettingsUi.contentMaxDp(activity)))/2);
-        if(extra==lastContentWidth)return;
-        lastContentWidth=extra;content.setPadding(extra,0,extra,0);
-    }
-
-    private void hideKeyboard(){
+    void hideKeyboard(){
         try{
             android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);
             if(keyboard!=null&&searchField!=null)keyboard.hideSoftInputFromWindow(searchField.getWindowToken(),0);
@@ -501,30 +370,10 @@ final class SettingsPanel {
         }catch(RuntimeException ignored){}
     }
 
-    private HomeList homeGroup(String label){
+    private void homeGroup(String label){
         TextView head=text(label,(int)Theme.TYPE_MICRO,Theme.faint());head.setTypeface(Theme.medium());
-        LinearLayout.LayoutParams headParams=new LinearLayout.LayoutParams(-1,-2);headParams.topMargin=dp(22);headParams.bottomMargin=dp(8);headParams.leftMargin=dp(2);
+        LinearLayout.LayoutParams headParams=new LinearLayout.LayoutParams(-1,-2);headParams.topMargin=dp(home.getChildCount()<=1?4:14);headParams.bottomMargin=dp(8);headParams.leftMargin=dp(2);
         home.addView(head,headParams);
-        HomeList list=new HomeList();home.addView(list);
-        return list;
-    }
-
-    private SessionStatsCard statsCard;
-    private void buildTelemetryCard(){
-        LinearLayout card=new LinearLayout(activity);card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(SettingsUi.cardBackground(activity));card.setTag(SettingsUi.TAG_CARD,Boolean.TRUE);card.setPadding(dp(14),dp(12),dp(14),dp(12));
-        LinearLayout top=new LinearLayout(activity);top.setOrientation(LinearLayout.HORIZONTAL);top.setGravity(Gravity.CENTER_VERTICAL);
-        homeDot=new SettingsUi.Dot(activity,Theme.success());top.addView(homeDot,new LinearLayout.LayoutParams(dp(8),dp(8)));
-        homeStatus=text("Starting",(int)Theme.TYPE_META,muted());homeStatus.setSingleLine(true);homeStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams statusParams=new LinearLayout.LayoutParams(0,-2,1f);statusParams.leftMargin=dp(8);top.addView(homeStatus,statusParams);
-        speedReadout=text("0.0 km/h",(int)Theme.TYPE_META,accent());speedReadout.setTypeface(Theme.mono());top.addView(speedReadout);
-        card.addView(top);
-        coords=text(String.format(Locale.US,"%.6f, %.6f",Control.engine.latitude,Control.engine.longitude),(int)Theme.TYPE_META,ink());coords.setTypeface(Theme.mono());coords.setLineSpacing(0,1.15f);coords.setMaxLines(2);coords.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams coordsParams=new LinearLayout.LayoutParams(-1,-2);coordsParams.topMargin=dp(8);card.addView(coords,coordsParams);
-        home.addView(card);
-        statsCard=new SessionStatsCard(activity);
-        LinearLayout.LayoutParams statsParams=new LinearLayout.LayoutParams(-1,-2);statsParams.topMargin=dp(10);
-        home.addView(statsCard.view(),statsParams);
     }
 
     private void buildLocationPage() {
@@ -594,7 +443,7 @@ final class SettingsPanel {
         encounterCounterSwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.encounterCounter())return; Control.setEncounterCounter(encounterCounterSwitch.isChecked()); host.refresh(); });
         encounterOverlaySwitch = switchRow(encounters, "Show the count on the map"); encounterOverlaySwitch.setChecked(Control.encounterOverlay());
         encounterOverlaySwitch.setOnCheckedChangeListener((v,checked) -> { if(checked==Control.encounterOverlay())return; Control.setEncounterOverlay(encounterOverlaySwitch.isChecked()); host.refresh(); });
-        caption(encounters, "Pokémon this account has encountered in the last 24 hours, shown next to the PGRazor title: the game's own count, the same as Seen in Session stats. Every encounter counts, including raids, research, lures, Rocket battles and play on other devices. Until PGRazor has run for 24 hours it counts from when it started.");
+        caption(encounters, "Pokémon this account has encountered in the last 24 hours, shown on the Home tab and under Settings: the game's own count, the same as Seen in Session stats. Every encounter counts, including raids, research, lures, Rocket battles and play on other devices. Until PGRazor has run for 24 hours it counts from when it started.");
     }
 
     private void buildCatchingPage() {
@@ -1043,28 +892,8 @@ final class SettingsPanel {
     }
 
     private void buildAutomationPage() {
-        // One-shot manual tasks; mirrors the quick-menu Automation hub, plus Research.
         LinearLayout page = page("play", Hue.AUTO, "Automations", "Tasks that play for you, one tap away.");
-        LinearLayout tasks = group(page, "Tasks");
-        launch(tasks, "EZ Button Dailies", () -> EzDailiesDialog.show(activity));
-        travel(tasks, "Shiny Sniper", () -> ShundoSniper.show(activity));
-        launch(tasks, "Shiny Scanner (Experimental)", () -> ShinyScanner.show(activity));
-        launch(tasks, "Daily plan", () -> DayPlanDialog.show(activity));
-        launch(tasks, "Medal planner", () -> MedalsDialog.show(activity));
-        launch(tasks, "Pokédex Hunter", () -> HunterDialog.show(activity));
-        travel(tasks, "Auto-Raid", () -> AutoRaidDialog.show(activity));
-        travel(tasks, "Auto Rocket", () -> AutoRocketDialog.show(activity));
-        travel(tasks, "Auto Max", () -> AutoMaxDialog.show(activity));
-        launch(tasks, "Training battles", () -> TrainingDialog.show(activity));
-        travel(tasks, "Auto Gym", () -> AutoGymDialog.show(activity));
-        travel(tasks, "PokéStop Tour", () -> StampRallyDialog.show(activity));
-        launch(tasks, "Remote Gym Feeding", () -> AutomationPanel.showRemoteFeed(activity));
-        launch(tasks, "Send & Open Gifts", () -> GiftBatchDialog.show(activity));
-        launch(tasks, "Friends", () -> FriendsDialog.show(activity));
-        launch(tasks, "Trade", () -> TradeDialog.show(activity));
-        launch(tasks, "Mass Evolve", () -> BatchEvolutionSettings.show(activity));
-        launch(tasks, "Rename Pokémon", () -> RenameDialog.show(activity));
-        launch(tasks, "Storage clean-up", () -> CleanupDialog.show(activity));
+        taskList = new AutomationPanel.TaskList(activity, host::close); page.addView(taskList.view());
         LinearLayout reports = group(page, "Reports");
         launch(reports, "Task history", () -> TaskHistoryDialog.show(activity));
         taskAlerts = switchRow(reports, "Alert when a task ends"); taskAlerts.setChecked(TaskAlerts.on());
@@ -1136,7 +965,7 @@ final class SettingsPanel {
 
         buildMapButtons(section(page,"grid","Map buttons",false));
         LinearLayout menu = section(page,"grid","Quick menu entries",false);
-        caption(menu,"Choose which entries appear, and drag the handle to change their order. This does not turn features on or off. Settings stays visible at the bottom.");
+        caption(menu,"Choose which entries appear, and drag the handle to change their order. This does not turn features on or off. The tabs at the bottom always stay.");
         quickMenuList=new RowList();menu.addView(quickMenuList);
         quickMenuDrag=new DragReorder(quickMenuList,this::saveQuickMenuOrder);
         for(int i=0;i<QuickMenu.CUSTOMIZABLE.length;i++){
@@ -1294,30 +1123,23 @@ final class SettingsPanel {
         summary(BATTLE,active("Smart battling",Control.smartBattle(),"Smart healing",Control.healEnabled(),"Auto attacks",Control.battleOptionsSetting()!=0||Control.rocketOptions()!=0,"Gym repeat",Control.gymRepeatSetting()));
         summary(SOCIAL,active("Buddy engine",BuddyEmotionSettings.enabled(),"Auto incubate",Control.autoIncubate(),"Egg Preview",Control.eggPreview(),"Open gifts",(Control.giftOptions()&1)!=0,"Send gifts",(Control.giftOptions()&2)!=0,"Vivillon postcards",GiftBatchSettings.pinPostcardsDefault()));
         summary(AUTOPILOT,Control.vgpEnabled()?"Running now":Control.vgpOverlay()?"Ready: tap its button on the map":"");
-        summary(AUTOMATIONS,EzDailies.running()?"EZ Button Dailies running":Trade.running()?"Trade running":AutoRaid.running()?"Auto-Raid running":AutoRocket.running()?"Auto Rocket running":AutoMax.running()?"Auto Max running":AutoGym.running()?"Auto Gym running":StampRally.running()?"PokéStop Tour running":ShundoSniper.active()?"Shiny Sniper running":ShinyScanner.enabled()?"Shiny Scanner on":pageCounts[AUTOMATIONS]+" tasks ready");
         summary(APP,(Control.darkTheme()?"Dark":"Light")+" theme · Buttons at "+Control.uiScalePercent()+"%"+(Control.concealUsername()?" · Name hidden":""));
     }
 
-    /** The root panel view; Pad owns attachment to the window and insets wiring. */
+    /** The view of both tabs; the sheet places it. */
     View view(){return panel;}
-    boolean isVisible(){return panel.getVisibility()==View.VISIBLE;}
-    /** Bring the full-screen panel up; Pad applies current insets immediately after. */
-    void show(){show(-1);}
-    /** Brings the panel up on one page, or on the home for -1. */
-    void show(int page){homeScroll=0;open(page);panel.setVisibility(View.VISIBLE);panel.bringToFront();panel.requestApplyInsets();syncSystemBars();}
-    /**
-     * Applies the bar glyphs now and once more after layout. Unity re-applies its own window
-     * appearance while it is starting up, so a single call during show() can be undone before the
-     * frame is drawn; the posted repeat lands after that.
-     */
-    private void syncSystemBars(){
-        SettingsUi.systemBars(activity,!Theme.dark());
-        panel.postDelayed(()->{if(panel.getVisibility()==View.VISIBLE)SettingsUi.systemBars(activity,!Theme.dark());},250);
-    }
-    /** Hidden state matches the original startup and the close affix: returns to the game underneath. */
-    void hide(){panel.setVisibility(View.GONE);SettingsUi.systemBars(activity,false);}
-    /** The Back key: clears a search, then leaves a page, then closes the panel. */
-    void back(){if(searchField.length()>0)searchField.setText("");else if(current>=0)open(-1);else closeIcon.performClick();}
+    private boolean isVisible(){return panel.isShown();}
+    /** Runs each time another page shows. */
+    void onPage(Runnable run){pageChanged=run;}
+    /** The open page, or -1 for the list of pages. */
+    int current(){return current;}
+    String title(){return current<0?"Settings":pageTitles.get(current);}
+    /** Shows one page, or the top of the list of pages for -1. */
+    void show(int page){open(page);if(page<0){homeScroll=0;bodyScroll.post(()->bodyScroll.scrollTo(0,0));}}
+    /** Back to the list of pages, where it was left. */
+    void openHome(){open(-1);}
+    /** The Back key: clears a search, then leaves a page. False when there is nothing to go back from. */
+    boolean back(){if(searchField.length()>0)searchField.setText("");else if(current>=0)open(-1);else return false;return true;}
     /** Release this panel's dialog polling when its owning activity panel is detached. */
     void close(){
         if(berryPicker!=null)berryPicker.close();
@@ -1497,33 +1319,9 @@ final class SettingsPanel {
         handler.postDelayed(()->target.setForeground(null),900);
     }
 
-    /** Pads the full-screen settings panel inside the status bar, navigation bar, and IME. */
-    void applyInsets(WindowInsets insets) {
-        if(insets==null)return;
-        int top,bottom,left,right;
-        if(Build.VERSION.SDK_INT>=30){
-            android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime());
-            android.graphics.Insets safe=insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            top=Math.max(bars.top,safe.top);bottom=Math.max(bars.bottom,safe.bottom);left=Math.max(bars.left,safe.left);right=Math.max(bars.right,safe.right);
-        }else{
-            top=insets.getSystemWindowInsetTop();bottom=insets.getSystemWindowInsetBottom();
-            left=insets.getSystemWindowInsetLeft();right=insets.getSystemWindowInsetRight();
-        }
-        if(top==0){int id=activity.getResources().getIdentifier("status_bar_height","dimen","android");top=id!=0?activity.getResources().getDimensionPixelSize(id):dp(28);}
-        int gutter=dp(SettingsUi.gutter(activity));
-        panel.setPadding(gutter+left,dp(8)+top,gutter+right,dp(12)+bottom);
-        updateContentWidth();
-    }
-
     void applyTheme(){
-        panel.setBackgroundColor(Theme.bg());styleTree(panel);
-        if(panel.getVisibility()==View.VISIBLE)syncSystemBars();
+        styleTree(panel);if(taskList!=null)taskList.applyTheme();
         for(TextView c:captions)c.setTextColor(muted());
-        if(coords!=null)coords.setTextColor(ink());
-        if(speedReadout!=null)speedReadout.setTextColor(accent());
-        if(statsCard!=null)statsCard.applyTheme();
-        if(homeStatus!=null)homeStatus.setTextColor(muted());
-        if(title!=null)title.setTextColor(ink());
         if(versionLabel!=null)versionLabel.setTextColor(Theme.faint());
         for(LinearLayout row:homeRows)row.setBackground(SettingsUi.ripple(SettingsUi.cardBackground(activity)));
         if(updateRow!=null){updateRow.setBackground(SettingsUi.ripple(SettingsUi.rounded(activity,Theme.accentSoft(),12)));refreshUpdate();}
@@ -1532,17 +1330,8 @@ final class SettingsPanel {
         for(TextView name:homeNames){name.setTextColor(ink());name.setTypeface(Theme.medium());}
         if(searchBar!=null)searchBar.setBackground(SettingsUi.fieldBackground(activity));
         if(searchField!=null){searchField.setTextColor(ink());searchField.setHintTextColor(Theme.faint());}
-        if(homeDot!=null)homeDot.setColor(telemetryColor());
         for(View tile:tiles)tile.invalidate();
         for(int i=0;i<heroes.size();i++)heroes.get(i).setBackground(heroBackground(pageHues.get(i)));
-        if(backIcon!=null)backIcon.invalidate();
-        if(closeIcon!=null)closeIcon.invalidate();
-        if(themeIcon!=null){themeIcon.setContentDescription(Control.darkTheme()?"Switch to light theme":"Switch to dark theme");themeIcon.invalidate();}
-    }
-
-    private static int telemetryColor(){
-        if(!Control.desiredEnabled())return Theme.faint();
-        return Control.engine.enabled?Theme.success():Theme.warn();
     }
 
     private void showItemSettings(){
@@ -1591,7 +1380,7 @@ final class SettingsPanel {
     }
     void refresh() {
         Updater.check(activity);
-        refreshHome();
+        refreshHome();if(current==AUTOMATIONS)taskList.refresh();
         darkSwitch.setChecked(Control.darkTheme());
         refreshLocationStatus();
         refreshDiagnostics();
@@ -1650,17 +1439,8 @@ final class SettingsPanel {
         if(gameDarkSwitch!=null&&gameDarkSwitch.isChecked()!=GameDim.dark())gameDarkSwitch.setChecked(GameDim.dark());
         if(taskAlerts!=null&&taskAlerts.isChecked()!=TaskAlerts.on())taskAlerts.setChecked(TaskAlerts.on());
         if(uiScale!=null)set(uiScale,"UI scale: "+Control.uiScalePercent()+"%");
-        set(coords,String.format(Locale.US,"%.6f, %.6f",Control.engine.latitude,Control.engine.longitude));
-        set(speedReadout,String.format(Locale.US,"%.1f km/h",Control.engine.speedKmh));
-        if(statsCard!=null)statsCard.refresh(false);
-        MotionEngine.RouteProgress route=Control.engine.routeProgress();
         locationSwitch.setChecked(Control.desiredEnabled());
-        String movement=!Control.desiredEnabled()?"Your real location":Control.engine.enabled ? (Control.engine.walking ? "Walking" : "Location is set") : "Waiting for the game";
-        if (route.total>1 && route.active) movement=String.format(Locale.US,"Route %d/%d  ·  %.0f m left",route.visited+1,route.total,route.remainingMeters);
-        else if (route.total>1 && route.visited==route.total) movement="Route complete";
-        set(homeStatus,movement);
-        if(homeDot!=null)homeDot.setColor(telemetryColor());
-        set(state,Control.connection + "\n" + movement + "  ·  coordinate reads " + Control.latitudeReads + "/" + Control.longitudeReads);
+        set(state,Control.connection + "\n" + RazorSheet.movement() + "  ·  coordinate reads " + Control.latitudeReads + "/" + Control.longitudeReads);
         // Only a page on screen asks for the name of the place. No line for the open sea or without a network.
         if(((View)placeStatus.getParent()).isShown()){
             String place=Control.desiredEnabled()?Places.label(activity,Control.engine.latitude,Control.engine.longitude):"";

@@ -1250,8 +1250,10 @@ public final class Control {
             public void onActivitySaveInstanceState(Activity a, Bundle b) {}
         });
     }
-    /** Opens the attached overlay's settings panel; the standalone preview shortcut uses this. */
+    /** Opens the Settings tab; the standalone preview shortcut uses this. */
     static void openSettings() { if (pad != null) pad.openSettings(); }
+    /** Opens the Automations tab. */
+    static void openAutomations() { if (pad != null) pad.openAutomations(); }
     public static void attach(Activity activity) {
         if (activity instanceof LogActivity || activity instanceof GoogleAuthActivity) return;
         if (activity.isFinishing() || activity.isDestroyed()) return;

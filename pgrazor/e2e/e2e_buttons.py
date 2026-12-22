@@ -88,12 +88,12 @@ class ButtonTests(PreviewCase):
         self.assertEqual(self.app.wait(re.compile('^Auto throw, ')).desc, state)
         for name in ('Map', 'Autowalk', 'Routes', 'Feeds', 'Favorites', 'Hotspots', 'Teleport', 'Accounts', 'Events', 'Automations', 'Research'):
             self.assertTrue(self.app.find(name), name)
-        self.app.tap('Automations'); self.app.wait('Automation')
+        self.app.tap('Automations'); self.app.wait('Daily plan')
 
     def test_dock_opens_settings_and_closes_with_back(self):
         self.open(); self.app.hold(R); self.app.wait('Quick switches')
         self.app.shell('input keyevent KEYCODE_BACK'); self.app.wait_gone('Quick switches')
-        self.app.hold(R); self.app.wait('Quick switches'); self.app.tap('Search settings'); self.app.wait(re.compile('^Search settings'))
+        self.app.hold(R); self.app.wait('Quick switches'); self.app.tap('Search settings'); self.app.wait(re.compile('^Search settings by'))
 
     def test_covered_map_hides_the_buttons(self):
         self.app.launch(covered=True); self.app.wait(re.compile('PGRazor'))

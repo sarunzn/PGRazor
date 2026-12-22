@@ -4,11 +4,13 @@
 
 ### New features
 
+- **One window for everything:** hold **R** to open a sheet over the map with three tabs. **Home** has your running tasks, quick switches, shortcuts and stats. **Automations** has all tasks. **Settings** has all pages and the search. Your location is at the top of each tab. The full-screen settings and the Automation popup are gone; all their rows are in the sheet.
+- **Task state in the title:** each automation window shows below its name what it does now. The icon is filled while it runs, with a progress bar when there is a count. The separate "Not running" box is gone.
 - **PokéStop Tour stop list:** open a tour and choose **Show stops** to see all stops, or only missed, pending, stamped or spun ones. Each stop has Walk, Teleport and **Try this stop**, and you can mark it missed or pending.
 - **Time left** in PokéStop Tour: each tour shows about how long it takes, and a running tour shows the time left. It counts the distance, your way to travel, the cooldown waits and how long your last stops took.
 - **Stamps you already have:** a stamp tour reads your stamps from the game first and skips those stops, also when you got the stamp before you installed PGRazor. **Check stamps** in the tour's menu only marks them. A tour that also spins still visits them.
 - **Rename Pokémon** puts IVs, level or a PvP rank in Pokémon names, for example `Charizard⑮⑮⑮`. Choose a tag, new catches or all Pokémon, look at the preview, then start. **Put old names back** undoes it. Find it in **Automations** and under **Keep & transfer → Tools**.
-- **City and country** of your location in the dock and in **Move & map**. The name comes from Android's geocoder, which needs a network connection. It is not looked up while Location spoofing is off.
+- **City and country** of your location at the top of the sheet and in **Move & map**. The name comes from Android's geocoder, which needs a network connection. It is not looked up while Location spoofing is off.
 - **Dim game menus** in **App → Look** puts a dark layer over the bag, storage and other bright game screens. The map, the catch screen and PGRazor's own buttons stay as they are.
 - **Dark game menus** in **App → Look** turns the light backgrounds of the bag, storage, profile and other game screens dark and their text light. It works on the finished picture, so some drawings can look different. Off at first; needs OpenGL ES 3.
 - **Task history** in **Automations → Reports** keeps your last 50 task runs with time, result, XP, stardust, catches and stops. **Alert when a task ends** sends a phone notification when a task ends, or waits because the bag or storage is full, while you do not use the phone.
@@ -19,7 +21,7 @@
 - **Max Particles** in **EZ Button Dailies** visits the Power Spots near you and collects Max Particles up to the daily limit, without battles. If you already chose your dailies, tick it once.
 - **Training battles** in **Automations** fights the Team Leaders again and again, for the Ace Trainer medal. No other player takes part. Choose how many, or add it to the daily plan.
 - **Daily plan** in **Automations** runs your tasks one after another: dailies, gifts, raids, Rocket, Max, gyms, a tour and Autopilot. Set the order and a time limit for each step, then tap **Start**, or choose a time to start every day while the game is open.
-- **New map controls:** tap **R** to fold out buttons for catching, moving and each auto mode. Hold a button for its quick options, or hold **R** for the dock with switches, shortcuts and running tasks.
+- **New map controls:** tap **R** to fold out buttons for catching, moving and each auto mode. Hold a button for its quick options, or hold **R** for the Home tab with switches, shortcuts and running tasks.
 - **Choose your map buttons** in **App → Map buttons**: hide them, change their order, or show their names. In game menus all map overlays hide and a small **R** waits in the corner; tap it to show the buttons there.
 - **Walking status** at the top of the map: walking or standing, speed, cooldown and running tasks. Tap it for the task list. Turn it off in **App → Map buttons**.
 - **World map** fills the screen, with search, layers and one card for the chosen place.

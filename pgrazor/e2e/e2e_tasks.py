@@ -96,6 +96,20 @@ for _screen in CHOICES:
 
 class TaskDetailTests(TaskDialogTests):
     """What only one task has."""
+    def test_state_is_below_the_title(self):
+        for screen, title in TASKS.items():
+            with self.subTest(screen):
+                self.open(screen); name, state = self.app.find(title), self.app.find('Not running')
+                self.assertEqual(name.box[0], state.box[0]); self.assertLess(abs(state.box[1] - name.box[3]), 12)
+                self.assertEqual(len([n for n in self.app.nodes() if n.has('Not running')]), 1)
+
+    def test_icon_is_filled_while_it_runs(self):
+        self.app.launch('gymplan'); title = self.app.wait('Gym Slotter & Berry Feeder'); self.app.wait('Off'); time.sleep(.5)
+        spot = title.box[0] - 24 - 36, title.box[3]  # left of the title, 6 dp inside the 36 dp circle
+        idle = self.app.pixels()(*spot)
+        self.app.tap('Auto-deploy to open Gym slots'); self.app.tap('Run Gym Slotter & Berry Feeder'); self.app.wait_gone('Off'); time.sleep(.5)
+        self.assertGreater(sum(self.app.pixels()(*spot)), sum(idle) + 150)
+
     def test_type_a_number_with_limits(self):
         self.open('raid')
         self.app.tap(re.compile('^Maximum raids, 5')); self.app.wait('Save')

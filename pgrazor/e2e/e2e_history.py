@@ -18,7 +18,7 @@ class HistoryTests(PreviewCase):
     def alerts_on(self):
         self.app.shell(f'pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS')
         self.app.launch(openSettings=True)
-        self.app.tap(self.app.scroll_to('Automations'))
+        self.app.tap('Automations tab')
         self.app.tap(self.app.scroll_to('Alert when a task ends'))
 
     def test_empty(self):
@@ -28,7 +28,7 @@ class HistoryTests(PreviewCase):
 
     def test_opens_from_automations(self):
         self.app.launch(openSettings=True)
-        self.app.tap(self.app.scroll_to('Automations')); self.app.tap(self.app.scroll_to('Task history'))
+        self.app.tap('Automations tab'); self.app.tap(self.app.scroll_to('Task history'))
         self.app.wait(re.compile('^No runs yet'))
 
     def test_run_from_start_to_clear(self):

@@ -135,7 +135,7 @@ public final class GymAutomationSettings {
             remote.setChecked(preferences.feedRemote());SettingsUi.enabled(remote,preferences.feed());
             SettingsUi.enabled(tag,preferences.deploy());
             SettingsUi.enabled(fallback,preferences.deploy());SettingsUi.enabled(reserves,preferences.feed());
-            progress.setText(status());refreshing[0]=false;
+            String now=status();progress.setText(now.equals("Gym automation off")?"Off":now);refreshing[0]=false;
         };
         master.setOnCheckedChangeListener((v,on)->{if(!refreshing[0]){setRunning(on);update.run();}});
         deploy.setOnCheckedChangeListener((v,on)->{if(!refreshing[0]){set("Deploy",on);update.run();}});
@@ -151,7 +151,7 @@ public final class GymAutomationSettings {
         android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
         Runnable refresh=new Runnable(){public void run(){if(dialog.isShowing()){update.run();handler.postDelayed(this,1000);}}};
         DialogLifecycle.bind(activity,dialog,()->handler.removeCallbacks(refresh));
-        dialog.setOnShowListener(d->{Theme.style(body); TaskForm.dress(body, "Auto Gym", progress); Theme.chrome(dialog);Theme.card(dialog);handler.post(refresh);});dialog.show();
+        dialog.setOnShowListener(d->{Theme.style(body); TaskForm.dress(body, "Auto Gym", GymAutomationSettings::running, progress); Theme.chrome(dialog);Theme.card(dialog);handler.post(refresh);});dialog.show();
     }
     /** The row that shows and changes the defender tag; Auto Gym's dialog has it too. */
     static TextView tagButton(Activity activity,LinearLayout body){

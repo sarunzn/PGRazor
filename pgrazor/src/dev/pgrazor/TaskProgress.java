@@ -14,6 +14,13 @@ final class TaskProgress {
 
     private TaskProgress(String text, String count, float fraction) { this.text = text; this.count = count; this.fraction = fraction; }
 
+    /** The first line of a status, for the dialog title, and the lines after it (empty when there are none). */
+    static String[] lines(String status) {
+        String s = status == null ? "" : status.trim();
+        int end = s.indexOf('\n');
+        return end < 0 ? new String[]{s, ""} : new String[]{s.substring(0, end).trim(), s.substring(end + 1).trim()};
+    }
+
     static TaskProgress of(String status) {
         String s = status == null ? "" : status.trim();
         Matcher m = COUNT.matcher(s);

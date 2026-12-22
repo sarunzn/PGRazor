@@ -425,8 +425,10 @@ public final class Theme {
             }
             // The feature's own icon and colour, so a dialog looks like the button that opened it.
             FeatureIcons.Mark mark = FeatureIcons.dialog(t.getText());
-            if (mark != null) IconTile.before(t, new IconTile(c, mark.icon, mark.hue, 36).round(), 12);
-            t.setPadding(0, dp(c, 4), 0, dp(c, 12));
+            // TaskForm draws its own icon, beside the title and the state below it.
+            boolean own = t.getTag() == TaskForm.OWN;
+            if (mark != null && !own) IconTile.before(t, new IconTile(c, mark.icon, mark.hue, 36).round(), 12);
+            t.setPadding(0, own ? 0 : dp(c, 4), 0, own ? 0 : dp(c, 12));
         }
         View message = decor.findViewById(android.R.id.message);
         if (message instanceof TextView) { TextView m = (TextView)message; m.setTextColor(ink()); m.setGravity(Gravity.START); m.setLineSpacing(dp(c, 2), 1f); }

@@ -31,6 +31,8 @@ final class IconTile extends Drawable {
     }
     IconTile round() { round = true; return this; }
     IconTile solid() { solid = true; return this; }
+    /** Fills or empties the tile when its feature starts or stops. */
+    void solid(boolean on) { if (solid != on) { solid = on; invalidateSelf(); } }
     /** The icon alone, without a tile behind it. */
     IconTile bare() { bare = true; return this; }
 

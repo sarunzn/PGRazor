@@ -4,7 +4,7 @@
 
 PGRazor adds an in-game menu, an independent joystick, encounter controls, and optional automation to Pokémon GO. Settings persist across restarts, with light and dark themes.
 
-The settings panel has groups of cards, with an instant search field at the top. Search matches names, descriptions, categories and common synonyms (for example "fake gps" or "light mode"), and tapping a result opens the page, expands any collapsed section, and scrolls straight to that row.
+PGRazor opens as one sheet over the game with three tabs: **Home** (what runs now, quick switches, shortcuts and stats), **Automations** and **Settings**. Settings has groups of cards, with an instant search field at the top. Search matches names, descriptions, categories and common synonyms (for example "fake gps" or "light mode"), and tapping a result opens the page, expands any collapsed section, and scrolls straight to that row.
 
 <p align="center"><img src="website/public/images/main-menu.png" width="320" alt="PGRazor dark-theme main settings menu with feature sections and Discord footer"></p>
 
@@ -38,7 +38,7 @@ There are two builds. Each release lists the Pokémon GO version it supports; na
 
 1. Open [Releases](https://github.com/jpitty03/PGRazor/releases/latest) and download **PGRazor.apk**, not a source archive.
 2. Open the APK on your device and allow installation from your file manager.
-3. Launch **Pokémon GO** and tap the small **R** icon to show the map buttons. Hold **R** for the dock, then choose **All settings** for the full controls.
+3. Launch **Pokémon GO** and tap the small **R** icon to show the map buttons. Hold **R** to open PGRazor, then choose **Automations** or **Settings** at the bottom.
 
 A Play Store install is signed with a different certificate, so PGRazor cannot update it in place; it replaces that copy.
 

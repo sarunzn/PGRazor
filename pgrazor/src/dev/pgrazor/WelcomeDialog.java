@@ -74,7 +74,7 @@ final class WelcomeDialog {
         private void meet(LinearLayout body) {
             title.setText("Meet the R button"); sub.setText("Everything starts from the round R on the map.");
             info(body, "play", Hue.AUTO, "Tap", "Shows or hides the map buttons.");
-            info(body, "grid", Hue.MOVE, "Hold", "Opens the dock: what runs now, quick switches and settings.");
+            info(body, "grid", Hue.MOVE, "Hold", "Opens PGRazor: what runs now, quick switches, automations and settings.");
             info(body, "curve", Hue.EXPLORE, "Drag", "Moves R. The buttons follow it.");
             info(body, "more", Hue.CATCH, "Hold any other button", "Shows its options.");
         }
@@ -88,7 +88,7 @@ final class WelcomeDialog {
         }
 
         private void buttons(LinearLayout body) {
-            title.setText("Choose your buttons"); sub.setText("Tap a button to hide or show it. Hidden ones stay in the dock.");
+            title.setText("Choose your buttons"); sub.setText("Tap a button to hide or show it. Hidden ones stay on the Home tab.");
             LinearLayout line = null;
             for (int id = 0; id < RailSettings.COUNT; id++) {
                 if (id % 4 == 0) { line = new LinearLayout(c); line.setPadding(0, 0, 0, dp(8)); body.addView(line); }

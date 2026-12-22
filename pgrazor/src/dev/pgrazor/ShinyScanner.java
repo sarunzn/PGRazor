@@ -250,7 +250,7 @@ public final class ShinyScanner {
         synchronized (LOCK) {
             if (!prefs.enabled) return "Off";
             String counts = checked + " checked, " + shinies + (shinies == 1 ? " shiny" : " shinies") + " · "
-                + (encounters < 0 ? "–" : String.valueOf(encounters)) + (prefs.dailyLimit > 0 ? "/" + prefs.dailyLimit : "") + " in 24 h";
+                + (encounters < 0 ? "–" : String.valueOf(encounters)) + (prefs.dailyLimit > 0 ? "/" + prefs.dailyLimit : "") + " in 24\u00a0h";
             if (blocked != null) return blocked + " · " + counts;
             return (nativeStatus.isEmpty() ? "Waiting for the map" : nativeStatus) + " · " + counts;
         }
@@ -324,7 +324,7 @@ public final class ShinyScanner {
         };
         DialogLifecycle.bind(activity, dialog, () -> handler.removeCallbacks(refresh));
         dialog.setOnShowListener(d -> {
-            Theme.style(body); TaskForm.dress(body, "Shiny Scanner", status); Theme.chrome(dialog);
+            Theme.style(body); TaskForm.dress(body, "Shiny Scanner", () -> !status().equals("Off"), status); Theme.chrome(dialog);
             Theme.card(dialog);
             handler.post(refresh);
         });

@@ -62,6 +62,8 @@ final class RailIconPaths {
         PATHS.put("game", new String[]{"M7 9h10a4 4 0 0 1 0 8c-1.5 0-2.3-1-3-2h-4c-.7 1-1.5 2-3 2a4 4 0 0 1 0-8z", "M8 11.5v3", "M6.5 13h3", "M16 12.5h.01"});
         PATHS.put("gift", new String[]{"M4 11h16v9H4z", "M3 7.5h18V11H3z", "M12 7.5V20", "M12 7.5C10.5 4.5 7 4.3 7 6s3 1.5 5 1.5 5 .2 5-1.5-3.5-1.5-5 1.5"});
         PATHS.put("hash", new String[]{"M5 9h14", "M5 15h14", "M10.5 4L8.5 20", "M15.5 4l-2 16"});
+        PATHS.put("home", new String[]{"M4 11l8-7 8 7", "M6 9.5V20h12V9.5", "M10 20v-5.5h4V20"});
+        PATHS.put("sun", new String[]{circle(4), "M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2", "M5.6 5.6L7 7", "M17 17l1.4 1.4", "M5.6 18.4L7 17", "M17 7l1.4-1.4"});
         PATHS.put("moon", new String[]{"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"});
         PATHS.put("more", new String[]{"M5.5 12h.01", "M12 12h.01", "M18.5 12h.01"});
         PATHS.put("pause", new String[]{"M8.5 5.5v13", "M15.5 5.5v13"});

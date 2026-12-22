@@ -25,8 +25,8 @@ public final class Pad {
     private AlertDialog hideOverlaysDialog;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Stick stick;
-    // The full-screen settings body (switches, captions, sections) owns its own construction/refresh.
-    private final SettingsPanel settings;
+    // The one PGRazor window: Home, Automations and Settings. It owns their construction and refresh.
+    private RazorSheet sheet;
     private View launcher;
     private OverlayDrag launcherDrag;
     private VgpToggle vgpToggle;
@@ -70,7 +70,6 @@ public final class Pad {
     // Draggable, position-persisting handles for the cooldown and VGP overlays.
     private OverlayDrag cooldownDrag, vgpDrag;
     private OverlayDrag localTimeDrag;
-    private QuickMenu quickMenu;
     // Draggable, position-persisting Keep All / transfer-rules overlay button.
     private TransferToggle transferToggle;
     private OverlayDrag transferDrag;
@@ -110,7 +109,6 @@ public final class Pad {
 
     /** Re-theme the overlays Pad owns, then the settings body. Invoked on dark/light toggle. */
     private void applyTheme(){
-        settings.applyTheme();
         if(launcher!=null)launcher.invalidate();
         if(joystickOverlay!=null){joystickOverlay.setBackground(null);stick.setAlpha(0.78f);styleTree(joystickOverlay);stick.invalidate();}
         if(encounterBerry!=null)encounterBerry.invalidate();
@@ -123,7 +121,7 @@ public final class Pad {
         if(liveCard!=null)liveCard.applyTheme();
         if(transferToggle!=null)transferToggle.invalidate();
         if(gameRoutesOverlay!=null)gameRoutesOverlay.invalidate();
-        if(quickMenu!=null)quickMenu.applyTheme();
+        if(sheet!=null)sheet.applyTheme();
     }
     private void draggable(View handle,View target,boolean clickable){
         handle.setOnTouchListener(new View.OnTouchListener(){float downX,downY,originX,originY;boolean moved,held;
@@ -168,9 +166,9 @@ public final class Pad {
     public Pad(Activity host) {
         activity = host;
         parent = (FrameLayout)host.getWindow().getDecorView();
-        // Build the settings body first (not yet attached); it calls back through the narrow host
+        // Build the settings pages first (not yet attached); they call back through the narrow host
         // interface for the few overlay/joystick/engine actions Pad still owns.
-        settings = new SettingsPanel(host, new SettingsPanel.Host(){
+        SettingsPanel settings = new SettingsPanel(host, new SettingsPanel.Host(){
             public void refresh(){ Pad.this.refresh(); }
             public void applyTheme(){ Pad.this.applyTheme(); }
             public void releaseJoystick(boolean preserveWalk){ stick.release(preserveWalk); }
@@ -178,6 +176,7 @@ public final class Pad {
             public void openMap(){ openWorldMap(); }
             public void editLocation(){ edit(); }
             public void overlayPositions(){if(!closed)OverlayPositions.show(activity,handles);}
+            public void close(){sheet.hide();}
         });
 
         stick = new Stick(host);
@@ -196,11 +195,9 @@ public final class Pad {
             }
         });
 
-        // The settings panel is a full-screen modal; it consumes taps so the game behind it stays inert.
         // Under everything of PGRazor, and never touchable: only the game gets darker.
         gameDim=new View(host);gameDim.setBackgroundColor(Color.BLACK);gameDim.setAlpha(0);gameDim.setVisibility(View.GONE);gameDim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         parent.addView(gameDim,new FrameLayout.LayoutParams(-1,-1));
-        parent.addView(settings.view(), new FrameLayout.LayoutParams(-1, -1));
         overlays=new FrameLayout(host);overlays.setClipChildren(false);parent.addView(overlays,new FrameLayout.LayoutParams(-1,-1));
         blackScreen=new FrameLayout(host);blackScreen.setBackgroundColor(Color.BLACK);blackScreen.setVisibility(View.GONE);
         blackHint=text("Black screen saves battery while Shiny Sniper runs.\nTap anywhere to show the game.",13,Color.rgb(140,140,140));blackHint.setGravity(Gravity.CENTER);
@@ -218,11 +215,6 @@ public final class Pad {
 
         // Small local-time overlay: the wall-clock time at the spoofed coordinates, formatted offline by the view.
         localTime=new LocalTimeOverlay(host);FrameLayout.LayoutParams localTimeLayout=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,dp(32),Gravity.TOP|Gravity.LEFT);localTimeLayout.leftMargin=dp(214);localTimeLayout.topMargin=dp(152);overlays.addView(localTime,localTimeLayout);localTime.setVisibility(View.GONE);localTimeDrag=OverlayDrag.attach(overlays,localTime,"local-time");
-
-        // Window attachment: the panel pads itself inside the system bars/IME as insets arrive.
-        View panelView=settings.view();
-        panelView.setOnApplyWindowInsetsListener((view,insets) -> {settings.applyInsets(insets);return insets;});
-        panelView.requestApplyInsets();
 
         vgpToggle=new VgpToggle(host);FrameLayout.LayoutParams vgpButtonLayout=new FrameLayout.LayoutParams(dp(46),dp(46),Gravity.TOP|Gravity.LEFT);vgpButtonLayout.leftMargin=dp(12);vgpButtonLayout.topMargin=dp(156);overlays.addView(vgpToggle,vgpButtonLayout);vgpToggle.setOnClickListener(v->{Control.setVgpEnabled(!Control.vgpEnabled());refresh();});
         vgpActivity=text("Autopilot",12,ink());IconTile.before(vgpActivity,new IconTile(host,"spin",Hue.EXPLORE,15).bare(),6);vgpActivity.setPadding(dp(10),dp(6),dp(10),dp(6));vgpActivity.setMaxLines(2);vgpActivity.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -285,8 +277,8 @@ public final class Pad {
         overlays.addView(statusPill,statusLayout);statusPill.setVisibility(View.GONE);statusPill.setOnClickListener(v->AutomationPanel.showRunning(activity));statusDrag=OverlayDrag.attach(overlays,statusPill,"status");
         tapHint=text("",12,ink());tapHint.setPadding(dp(12),dp(6),dp(12),dp(6));tapHint.setClickable(false);tapHint.setFocusable(false);tapHint.setElevation(dp(9));tapHint.setVisibility(View.GONE);
         FrameLayout.LayoutParams hintLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);hintLayout.topMargin=dp(68);overlays.addView(tapHint,hintLayout);
-        // Tap R to show or hide the rails; hold it for the quick menu. Settings there opens this panel full screen.
-        quickMenu=new QuickMenu(host,parent,launcher,new QuickMenu.Listener(){
+        // Tap R to show or hide the rails; hold it for the quick menu. It opens the sheet on its Home tab.
+        QuickMenu home=new QuickMenu(host,new QuickMenu.Listener(){
             public void onMap(){openWorldMap();}
             public double onCycleWalkSpeed(){double s=Control.cycleWalkSpeed();refresh();return s;}
             public void onAutoWalk(){stick.release(true);AutoWalkDialog.show(activity);}
@@ -296,13 +288,14 @@ public final class Pad {
             public void onTeleport(){stick.release(true);QuickLocationDialogs.showTeleport(activity,Pad.this::quickTeleport,Pad.this::quickWalk);}
             public void onHotspots(){stick.release(true);HotspotsDialog.showQuick(activity,Pad.this::quickTeleport,Pad.this::quickWalk);}
             public void onAccounts(){stick.release(true);AccountsDialog.show(activity);}
-            public void onSettings(){openSettings();}
-            public void onSearch(){openSettings();settings.focusSearch();}
+            public void onAutomations(){openAutomations();}
+            public void close(){sheet.hide();}
             public void onStopWalk(){confirmStopRoute();}
             public void onHideOverlays(){confirmHideOverlays();}
         });
+        sheet=new RazorSheet(host,parent,settings,home,()->{Control.setDarkTheme(!Control.darkTheme());applyTheme();},()->{if(!closed)refreshJoystickVisibility();});
         launcher.setOnClickListener(v->{if(railsCovered())railsPeek=!railsPeek;else Control.setRailsCollapsed(railsOpen());railsTapped=true;((RazorIcon)launcher).press();refresh();});
-        launcher.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);quickMenu.toggle();refreshJoystickVisibility();return true;});
+        launcher.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);sheet.toggleHome();return true;});
         launcherDrag=OverlayDrag.attach(overlays,launcher,"launcher");launcherDrag.placeDefault=()->placeLauncher(UiViewport.bounds(parent));launcherDrag.onMove=this::placeRails;
         handles=new OverlayDrag[]{launcherDrag,statusDrag,automationDrag,buddyEmotionDrag,catchChanceDrag,cooldownDrag,encounterDrag,
             gameRoutesDrag,gymFeedDrag,localTimeDrag,nearbyDrag,shinyDrag,shundoDrag,transferDrag,vgpDrag};
@@ -313,7 +306,7 @@ public final class Pad {
             if(pill==null)continue;
             pill.setTextSize(11);pill.setTypeface(Theme.mono());
         }
-        settings.hide();refreshJoystickVisibility();applyTheme();
+        refreshJoystickVisibility();applyTheme();
         unhideWatcher=new ThreeFingerWatcher(host);parent.addView(unhideWatcher,new FrameLayout.LayoutParams(-1,-1));
         proximityPocketMode=new ProximityPocketMode(host,parent);
         backKey=new BackKey(host,new BackKey.Panels(){
@@ -321,8 +314,7 @@ public final class Pad {
             public void back(){
                 if(downRail!=null&&downRail.menuShowing())downRail.closeMenu();
                 else if(sideRail!=null&&sideRail.menuShowing())sideRail.closeMenu();
-                else if(quickMenu!=null&&quickMenu.isShowing())quickMenu.hide();
-                else if(settings.isVisible())settings.back();
+                else if(sheet.isShowing())sheet.back();
                 refresh();refreshJoystickVisibility();
             }
         });
@@ -595,12 +587,11 @@ public final class Pad {
         if(handles!=null)for(OverlayDrag drag:handles)drag.fitToBounds(scale);
         if(radiusChanged)scheduleJoystickClamp();
         if(encounterBerry!=null)encounterBerry.applyUiScale(scale);
-        if(quickMenu!=null)quickMenu.applyScale(scale);
+        sheet.applyScale(scale);
         if(downRail!=null)downRail.applyScale(scale);if(sideRail!=null)sideRail.applyScale(scale);
     }
     private boolean joystickAllowed(){
-        return !closed&&!overlaysHidden&&!settings.isVisible()
-            &&!(quickMenu!=null&&quickMenu.isShowing())&&Control.joystickOnMap();
+        return !closed&&!overlaysHidden&&!sheet.isShowing()&&Control.joystickOnMap();
     }
     private void refreshJoystickVisibility(){
         boolean show=joystickAllowed();
@@ -616,7 +607,7 @@ public final class Pad {
     private BackKey backKey;
     /** A PGRazor panel that is part of the game's window, so Back must close it instead of reaching the game. */
     private boolean panelOpen(){
-        return !closed&&(settings.isVisible()||quickMenu!=null&&quickMenu.isShowing()||downRail!=null&&downRail.menuShowing()||sideRail!=null&&sideRail.menuShowing());
+        return !closed&&(sheet.isShowing()||downRail!=null&&downRail.menuShowing()||sideRail!=null&&sideRail.menuShowing());
     }
     /** The last touch anywhere on the screen, for {@link TaskHistory}. */
     private long touchedAt;
@@ -637,19 +628,19 @@ public final class Pad {
         // the game has its own button in that corner there.
         boolean covered=railsCovered();
         applyMapScale();
-        if(launcherDrag!=null)launcherDrag.dock(covered&&!railsPeek&&!Control.catchScreenVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));
-        if(gymFeedOverlay!=null)gymFeedOverlay.refresh(!covered&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));
-        boolean black=ShundoSniper.dark()&&!settings.isVisible();
+        if(launcherDrag!=null)launcherDrag.dock(covered&&!railsPeek&&!Control.catchScreenVisible()&&!sheet.isShowing());
+        if(gymFeedOverlay!=null)gymFeedOverlay.refresh(!covered&&!sheet.isShowing());
+        boolean black=ShundoSniper.dark()&&!sheet.isShowing();
         if(blackScreen!=null&&black!=blackShown){
             blackShown=black;blackScreen.setVisibility(black?View.VISIBLE:View.GONE);
             if(black){blackHint.setVisibility(View.VISIBLE);handler.postDelayed(()->{if(blackHint!=null)blackHint.setVisibility(View.GONE);},4000);}
         }
         if(proximityPocketMode!=null)proximityPocketMode.sync(Control.proximityPocketMode());
-        if(encounterBadge!=null){String count=covered||!Control.encounterOverlay()||settings.isVisible()||(quickMenu!=null&&quickMenu.isShowing())?"":EncounterCounter.label();
+        if(encounterBadge!=null){String count=covered||!Control.encounterOverlay()||sheet.isShowing()?"":EncounterCounter.label();
             encounterBadge.setVisibility(count.isEmpty()?View.GONE:View.VISIBLE);
             if(!count.isEmpty()){setTextIfChanged(encounterBadge,count);}}
-        if(nonShinyMarks!=null)nonShinyMarks.sync(settings.isVisible());if(areaRing!=null)areaRing.sync(settings.isVisible());
-        if(shinyMark!=null){boolean mark=ShinyScanner.targetVisible()&&!settings.isVisible();shinyMark.setVisibility(mark?View.VISIBLE:View.GONE);
+        if(nonShinyMarks!=null)nonShinyMarks.sync(sheet.isShowing());if(areaRing!=null)areaRing.sync(sheet.isShowing());
+        if(shinyMark!=null){boolean mark=ShinyScanner.targetVisible()&&!sheet.isShowing();shinyMark.setVisibility(mark?View.VISIBLE:View.GONE);
             if(mark){// The point is the top of the Pokémon; the symbol sits just above it.
             shinyMark.setX(ShinyScanner.targetX()*parent.getWidth()-dp(16));shinyMark.setY(ShinyScanner.targetY()*parent.getHeight()-dp(34));}}
         {String[] found=ShinyScanner.takePopup();if(found!=null&&!closed&&!activity.isFinishing()&&!activity.isDestroyed()){
@@ -660,55 +651,53 @@ public final class Pad {
             else popup.setPositiveButton("OK",null);
             shinyPopup=popup.create();
             final AlertDialog shown=shinyPopup;shown.setCanceledOnTouchOutside(false);DialogLifecycle.bind(activity,shown,null);shown.setOnShowListener(d->Theme.chrome(shown));shown.show();}}
-        if(shinyBadge!=null){String found=covered||settings.isVisible()||(quickMenu!=null&&quickMenu.isShowing())?"":ShinyScanner.foundLabel();
+        if(shinyBadge!=null){String found=covered||sheet.isShowing()?"":ShinyScanner.foundLabel();
             shinyBadge.setVisibility(found.isEmpty()?View.GONE:View.VISIBLE);
             if(!found.isEmpty()){setTextIfChanged(shinyBadge,found);shinyBadge.setContentDescription(found+". Tap for options.");}}
-        if(shundoOverlay!=null){shundoOverlay.refresh(!covered&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
-        if(nearbyOverlay!=null){nearbyOverlay.refresh(!covered&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
+        if(shundoOverlay!=null){shundoOverlay.refresh(!covered&&!sheet.isShowing());}
+        if(nearbyOverlay!=null){nearbyOverlay.refresh(!covered&&!sheet.isShowing());}
         if(gymAutomationStatus!=null){gymAutomationStatus.setVisibility(gymFeedOverlay.getVisibility());setTextIfChanged(gymAutomationStatus,FriendlyStatus.of(GymAutomationSettings.overlayStatus()));}
-        if(vgpToggle!=null){vgpToggle.setVisibility(downRail==null&&Control.vgpOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setDescriptionIfChanged(vgpToggle,"Autopilot "+(Control.vgpEnabled()?"on; tap to turn off":"off; tap to turn on")+". "+FriendlyStatus.of(Control.vgpStatus())+powerSpotsDescription());
+        if(vgpToggle!=null){vgpToggle.setVisibility(downRail==null&&Control.vgpOverlayVisible()&&!sheet.isShowing()?View.VISIBLE:View.GONE);setDescriptionIfChanged(vgpToggle,"Autopilot "+(Control.vgpEnabled()?"on; tap to turn off":"off; tap to turn on")+". "+FriendlyStatus.of(Control.vgpStatus())+powerSpotsDescription());
             int wanted=Control.vgpOptionsSetting()&Control.VGP_LANES,running=Control.vgpEnabled()?Control.vgpRunningLanes():0;
             int look=(Control.vgpEnabled()?1:0)|(Theme.dark()?2:0)|(wanted<<2)|(running<<6);if(look!=vgpToggleLook){vgpToggleLook=look;vgpToggle.wanted=wanted;vgpToggle.running=running;vgpToggle.invalidate();}}
 
         // Pair the status line with the toggle so the cooldown shutoff reason is visible even when VGP is off.
-        if(buddyEmotionStatus!=null){buddyEmotionStatus.setVisibility(!covered&&BuddyEmotionSettings.overlayEnabled()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(buddyEmotionStatus,FriendlyStatus.of(BuddyEmotionSettings.status()));}
-        if(catchChance!=null){catchChance.setVisibility(CatchChance.visible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setTextIfChanged(catchChance,CatchChance.text());}
+        if(buddyEmotionStatus!=null){buddyEmotionStatus.setVisibility(!covered&&BuddyEmotionSettings.overlayEnabled()&&!sheet.isShowing()?View.VISIBLE:View.GONE);setTextIfChanged(buddyEmotionStatus,FriendlyStatus.of(BuddyEmotionSettings.status()));}
+        if(catchChance!=null){catchChance.setVisibility(CatchChance.visible()&&!sheet.isShowing()?View.VISIBLE:View.GONE);setTextIfChanged(catchChance,CatchChance.text());}
         if(liveCard!=null){
-            java.util.List<RunningTasks.Task> tasks=settings.isVisible()||(quickMenu!=null&&quickMenu.isShowing())?java.util.Collections.emptyList():RunningTasks.current(activity);
+            java.util.List<RunningTasks.Task> tasks=sheet.isShowing()?java.util.Collections.emptyList():RunningTasks.current(activity);
             // Autopilot runs beside what you do; a task that drives the game itself keeps its Stop button.
             if(covered&&!tasks.isEmpty()&&"Autopilot".equals(tasks.get(0).name))tasks=java.util.Collections.emptyList();
             if(!tasks.isEmpty())liveCard.show(tasks.get(0),tasks.size()-1);
             int seen=tasks.isEmpty()?View.GONE:View.VISIBLE;if(liveCard.getVisibility()!=seen)liveCard.setVisibility(seen);
         }
-        if(vgpActivity!=null){boolean showStatus=!covered&&Control.vgpOverlayVisible()&&!(Control.vgpEnabled()&&Control.vgpStatusOverlay())&&Control.vgpStatusNeedsAttention()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing());if(vgpActivity.getVisibility()!=(showStatus?View.VISIBLE:View.GONE))vgpActivity.setVisibility(showStatus?View.VISIBLE:View.GONE);if(showStatus)setTextIfChanged(vgpActivity,"Autopilot  |  "+FriendlyStatus.of(Control.vgpStatus()));}
-        if(mapCatchBadge!=null)mapCatchBadge.refresh(!covered&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())&&!Control.catchScreenVisible());
-        if(vgpMarker!=null){boolean show=!covered&&Control.vgpTargetVisible()&&!settings.isVisible();vgpMarker.setVisibility(show?View.VISIBLE:View.GONE);if(show){vgpMarker.setX(Control.vgpTargetX()*parent.getWidth()-dp(19)*vgpMarker.getScaleX());vgpMarker.setY(Control.vgpTargetY()*parent.getHeight()-dp(36)-dp(46)*vgpMarker.getScaleY());vgpMarker.invalidate();}}
-        if(transferToggle!=null){transferToggle.setVisibility(!covered&&Control.transferOverlayVisible()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing())?View.VISIBLE:View.GONE);setDescriptionIfChanged(transferToggle,transferToggleDescription());
+        if(vgpActivity!=null){boolean showStatus=!covered&&Control.vgpOverlayVisible()&&!(Control.vgpEnabled()&&Control.vgpStatusOverlay())&&Control.vgpStatusNeedsAttention()&&!sheet.isShowing();if(vgpActivity.getVisibility()!=(showStatus?View.VISIBLE:View.GONE))vgpActivity.setVisibility(showStatus?View.VISIBLE:View.GONE);if(showStatus)setTextIfChanged(vgpActivity,"Autopilot  |  "+FriendlyStatus.of(Control.vgpStatus()));}
+        if(mapCatchBadge!=null)mapCatchBadge.refresh(!covered&&!sheet.isShowing()&&!Control.catchScreenVisible());
+        if(vgpMarker!=null){boolean show=!covered&&Control.vgpTargetVisible()&&!sheet.isShowing();vgpMarker.setVisibility(show?View.VISIBLE:View.GONE);if(show){vgpMarker.setX(Control.vgpTargetX()*parent.getWidth()-dp(19)*vgpMarker.getScaleX());vgpMarker.setY(Control.vgpTargetY()*parent.getHeight()-dp(36)-dp(46)*vgpMarker.getScaleY());vgpMarker.invalidate();}}
+        if(transferToggle!=null){transferToggle.setVisibility(!covered&&Control.transferOverlayVisible()&&!sheet.isShowing()?View.VISIBLE:View.GONE);setDescriptionIfChanged(transferToggle,transferToggleDescription());
             int look=(Control.transferKeepAll()?1:0)|(Control.autoTransferEnabled()?2:0)|(Theme.dark()?4:0);if(look!=transferToggleLook){transferToggleLook=look;transferToggle.invalidate();}}
 
         String routeReward=Control.takeGameRoutesRewardNotice();
         if(!routeReward.isEmpty()&&!overlaysHidden)Toast.makeText(activity,routeReward,Toast.LENGTH_LONG).show();
-        if(gameRoutesOverlay!=null)gameRoutesOverlay.refresh(!covered&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));
+        if(gameRoutesOverlay!=null)gameRoutesOverlay.refresh(!covered&&!sheet.isShowing());
         if(cooldownTimer!=null){cooldownTimer.setVisibility(Control.cooldownOverlay()&&!covered?View.VISIBLE:View.GONE);setTextIfChanged(cooldownTimer,Cooldown.label());int cooldownColor=Cooldown.remaining()>0?Theme.warn():accent();if(cooldownTimer.getCurrentTextColor()!=cooldownColor)cooldownTimer.setTextColor(cooldownColor);}
         // The view combines this Pad-side gate with Control.localTimeOverlay()/desiredEnabled() and its own throttle;
         // a false gate (settings open, quick menu up, or overlays hidden) stops its clock work entirely.
         if(statusPill!=null){
-            statusPill.refresh(RailSettings.statusPill()&&!covered&&!overlaysHidden&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
-        if(localTime!=null){localTime.refresh(!covered&&!overlaysHidden&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing()));}
+            statusPill.refresh(RailSettings.statusPill()&&!covered&&!overlaysHidden&&!sheet.isShowing());}
+        if(localTime!=null){localTime.refresh(!covered&&!overlaysHidden&&!sheet.isShowing());}
         if (lastEnabled != Control.engine.enabled) { lastEnabled = Control.engine.enabled; stick.invalidate(); }
         // The launcher's status dot shows whether spoofing is on; redraw it only when that changes.
         if (launcher != null && launcherSpoofing != Control.desiredEnabled()) { launcherSpoofing = Control.desiredEnabled(); launcher.invalidate(); }
         if(encounterBerry!=null)encounterBerry.refresh();
-        if(quickMenu!=null)quickMenu.onRefresh();
+        sheet.refresh();
         if(railsVersion!=RailSettings.version()&&downRail!=null)buildRails();
         if(!welcomeOpened&&!RailSettings.welcomed()&&Control.mapClear()&&!PtcImport.running()&&!overlaysHidden&&!panelOpen()){welcomeOpened=true;WelcomeDialog.show(activity,()->{applyTheme();refresh();});}
         if(launcher!=null)setDescriptionIfChanged(launcher,(railsOpen()?"Hide":"Show")+" PGRazor buttons. Touch and hold for the quick menu. Drag to reposition.");
-        boolean railsShown=launcher!=null&&launcher.getWidth()>0&&!overlaysHidden&&railsOpen()&&!settings.isVisible()&&!(quickMenu!=null&&quickMenu.isShowing());
+        boolean railsShown=launcher!=null&&launcher.getWidth()>0&&!overlaysHidden&&railsOpen()&&!sheet.isShowing();
         if(railsShown)placeRails();
         if(downRail!=null)downRail.refresh(railsShown,railsTapped);if(sideRail!=null)sideRail.refresh(railsShown,railsTapped);
         railsTapped=false;
-        // The hidden panel is GONE; openSettings() refreshes it immediately after show().
-        if(settings.isVisible())settings.refresh();
         if(backKey!=null)backKey.sync(panelOpen());
     }
     // The toggles' drawn state; they are redrawn only when it changes, not on every 100 ms tick.
@@ -727,7 +716,7 @@ public final class Pad {
             boolean small = PipMode.active(activity);
             if (small != pip) {
                 pip = small;
-                if (small) { stick.release(true); if (quickMenu != null && quickMenu.isShowing()) quickMenu.hide(); }
+                if (small) { stick.release(true); sheet.hide(); }
                 overlays.setVisibility(small || overlaysHidden ? View.GONE : View.VISIBLE);
                 Control.event("pip", small ? "small" : "full");
                 if (small) PipMode.watch(activity, true);
@@ -804,7 +793,7 @@ public final class Pad {
     private void setOverlaysHidden(boolean hidden){
         if(closed||overlaysHidden==hidden)return;
         overlaysHidden=hidden;Control.setOverlaysHidden(hidden);
-        if(hidden){stick.release(true);if(quickMenu!=null&&quickMenu.isShowing())quickMenu.hide();}
+        if(hidden){stick.release(true);sheet.hide();}
         overlays.setVisibility(hidden||pip?View.GONE:View.VISIBLE);
         Control.event("overlays",hidden?"hidden":"shown");
         if(!hidden){Toast.makeText(activity,"PGRazor overlay shown",Toast.LENGTH_SHORT).show();refresh();}
@@ -865,7 +854,6 @@ public final class Pad {
 
     /** Shared World map handler for both the settings list and the quick menu Map row. */
     private void openWorldMap() {
-        if(quickMenu!=null)quickMenu.hide();
         stick.release(true);
         Control.event("map-open", "Browsing does not apply a destination; current walk=" + Control.engine.walking);
         WorldMapDialog.show(activity, Control.engine.latitude, Control.engine.longitude, (lat, lon) -> {
@@ -893,16 +881,11 @@ public final class Pad {
             } catch (IllegalArgumentException error) { Toast.makeText(activity,error.getMessage(),Toast.LENGTH_SHORT).show(); return false; }
         });
     }
-    /** Opens the existing settings panel full screen; the game runtime is left untouched. */
+    /** Opens the Settings tab; the game runtime is left untouched. */
     void openSettings() { openSettings(-1); }
-    /** Opens one settings page ({@link SettingsPanel#CATCH} and so on), or the home for -1. */
-    void openSettings(int page) {
-        if(quickMenu!=null)quickMenu.hide();
-        stick.release(true);
-        settings.show(page); settings.applyInsets(parent.getRootWindowInsets());
-        Control.event("settings-open", "Full-screen panel; runtime unaffected");
-        refresh();
-    }
+    /** Opens one settings page ({@link SettingsPanel#CATCH} and so on), or the list of pages for -1. */
+    void openSettings(int page) { stick.release(true); sheet.openPage(page); Control.event("settings-open", "Sheet; runtime unaffected"); refresh(); }
+    void openAutomations() { stick.release(true); sheet.open(RazorSheet.AUTOMATIONS); refresh(); }
     /** Shared quick teleport for the Favorites and Teleport modals; validates readiness. */
     private boolean quickTeleport(double latitude, double longitude) {
         if (!Control.canEnable()) { Toast.makeText(activity,"Location adapter is not ready",Toast.LENGTH_SHORT).show(); return false; }
@@ -934,7 +917,6 @@ public final class Pad {
         closed = true;if(stopRouteDialog!=null)stopRouteDialog.dismiss(); stick.release(false); Control.suspendForBackground();  // leaving the game ends any walk, as before
         handler.removeCallbacks(tick);
         if(backKey!=null){backKey.close();backKey=null;}
-        if(quickMenu!=null){quickMenu.destroy();quickMenu=null;}
         if(downRail!=null){downRail.destroy();downRail=null;}if(sideRail!=null){sideRail.destroy();sideRail=null;}
         if(statusDrag!=null){statusDrag.detach();statusDrag=null;}if(cooldownDrag!=null){cooldownDrag.detach();cooldownDrag=null;}if(vgpDrag!=null){vgpDrag.detach();vgpDrag=null;}if(transferDrag!=null){transferDrag.detach();transferDrag=null;}if(gameRoutesDrag!=null){gameRoutesDrag.detach();gameRoutesDrag=null;}
         if(localTimeDrag!=null){localTimeDrag.detach();localTimeDrag=null;}if(localTime!=null){localTime.close();overlays.removeView(localTime);localTime=null;}
@@ -951,15 +933,14 @@ public final class Pad {
         if(nearbyDrag!=null){nearbyDrag.detach();nearbyDrag=null;}if(nearbyOverlay!=null){nearbyOverlay.close();overlays.removeView(nearbyOverlay);nearbyOverlay=null;}
         if(gymAutomationStatus!=null){overlays.removeView(gymAutomationStatus);gymAutomationStatus=null;}
         if(gymFeedOverlay!=null){gymFeedOverlay.close();overlays.removeView(gymFeedOverlay);gymFeedOverlay=null;}
-        settings.close();if(hideOverlaysDialog!=null)hideOverlaysDialog.dismiss();
+        sheet.destroy();if(hideOverlaysDialog!=null)hideOverlaysDialog.dismiss();
         handler.removeCallbacks(hideStickBanner);if(stickBanner!=null){overlays.removeView(stickBanner);stickBanner=null;}
         if(gameDim!=null){gameDim.animate().cancel();parent.removeView(gameDim);gameDim=null;}
-        parent.removeView(settings.view());handler.removeCallbacks(hideTapHint);overlays.removeView(statusPill);overlays.removeView(tapHint);overlays.removeView(launcher);overlays.removeView(joystickOverlay);if(encounterBerry!=null){encounterBerry.close();overlays.removeView(encounterBerry);}if(cooldownTimer!=null)overlays.removeView(cooldownTimer);if(vgpToggle!=null)overlays.removeView(vgpToggle);if(vgpActivity!=null)overlays.removeView(vgpActivity);if(vgpMarker!=null)overlays.removeView(vgpMarker);if(mapCatchBadge!=null){overlays.removeView(mapCatchBadge);mapCatchBadge=null;}if(transferToggle!=null)overlays.removeView(transferToggle);if(gameRoutesOverlay!=null){gameRoutesOverlay.close();overlays.removeView(gameRoutesOverlay);}
+        handler.removeCallbacks(hideTapHint);overlays.removeView(statusPill);overlays.removeView(tapHint);overlays.removeView(launcher);overlays.removeView(joystickOverlay);if(encounterBerry!=null){encounterBerry.close();overlays.removeView(encounterBerry);}if(cooldownTimer!=null)overlays.removeView(cooldownTimer);if(vgpToggle!=null)overlays.removeView(vgpToggle);if(vgpActivity!=null)overlays.removeView(vgpActivity);if(vgpMarker!=null)overlays.removeView(vgpMarker);if(mapCatchBadge!=null){overlays.removeView(mapCatchBadge);mapCatchBadge=null;}if(transferToggle!=null)overlays.removeView(transferToggle);if(gameRoutesOverlay!=null){gameRoutesOverlay.close();overlays.removeView(gameRoutesOverlay);}
         parent.removeView(overlays);if(unhideWatcher!=null)parent.removeView(unhideWatcher);
         if(blackScreen!=null){blackScreen.setOnClickListener(null);parent.removeView(blackScreen);blackScreen=null;blackHint=null;}
         if(proximityPocketMode!=null)proximityPocketMode.close();
         ShundoSniper.setDark(false);  // leaving the game ends the black screen; it is not brought back on return
-        settings.view().setOnApplyWindowInsetsListener(null);
         stick.release();
         Control.event("panel-closed", "Runtime suspended on activity change; desiredEnabled=" + Control.desiredEnabled() + "; movement stopped");
     }

@@ -80,11 +80,12 @@ final class LiveCard extends LinearLayout {
     private TextView text(float size) { TextView t = new TextView(activity); t.setTextSize(size); return t; }
     private int dp(float x) { return Theme.dp(activity, x); }
 
-    private static final class Bar extends View {
+    static final class Bar extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private float fraction; private Hue hue = Hue.AUTO;
         Bar(Context c) { super(c); }
+        float fraction() { return fraction; }
         void set(float fraction, Hue hue) { if (fraction != this.fraction || hue != this.hue) { this.fraction = fraction; this.hue = hue; invalidate(); } }
         @Override protected void onDraw(Canvas c) {
             float r = getHeight() / 2f;

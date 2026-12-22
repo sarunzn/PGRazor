@@ -97,6 +97,7 @@ public final class GiftBatchSettings {
     public static String status() {
         synchronized (LOCK) {
             tick();
+            if (phase.equals("idle")) return "Not running";
             String label = phase.isEmpty() ? "" : phase.substring(0, 1).toUpperCase(Locale.US) + phase.substring(1);
             return label + ": " + message
                 + "\nSent " + sent + "   Opened " + opened + "   Skipped " + skipped

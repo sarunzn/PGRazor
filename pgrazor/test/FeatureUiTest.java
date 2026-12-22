@@ -24,6 +24,8 @@ public final class FeatureUiTest {
 
         TaskProgress p = TaskProgress.of("Walking to a raid · 3/10");
         check(p.text.equals("Walking to a raid") && p.count.equals("3 / 10") && Math.abs(p.fraction - 0.3f) < 0.001f, "count at the end");
+        check(java.util.Arrays.equals(TaskProgress.lines("Running: 3/10\nSent 1\nOpened 2"), new String[]{"Running: 3/10", "Sent 1\nOpened 2"}), "the first line is for the title");
+        check(java.util.Arrays.equals(TaskProgress.lines(null), new String[]{"", ""}) && TaskProgress.lines("Not running")[1].isEmpty(), "one line has no more lines");
         p = TaskProgress.of("Raid 2 of 5: waiting");
         check(p.count.equals("2 / 5") && p.text.equals("Raid 2 of 5: waiting"), "count inside the words");
         check(Math.abs(p.fraction - 0.2f) < 0.001f && TaskProgress.of("Battle 1 of 2: Battling Spark").fraction == 0, "the one that runs now is not done");

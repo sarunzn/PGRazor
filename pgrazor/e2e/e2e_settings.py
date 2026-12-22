@@ -1,10 +1,10 @@
-"""The settings panel: every page, search, Back, saved values, themes and the dim layer over game menus."""
+"""The Settings tab: every page, search, Back, saved values, themes and the dim layer over game menus."""
 import re
 import time
 from case import PreviewCase
 
-SEARCH = re.compile('^Search settings')
-PAGES = ['Move & map', 'Catch', 'Keep & transfer', 'Explore & items', 'Battle', 'Buddy, eggs & friends', 'Autopilot', 'Automations', 'App']
+SEARCH = re.compile('^Search settings by')
+PAGES = ['Move & map', 'Catch', 'Keep & transfer', 'Explore & items', 'Battle', 'Buddy, eggs & friends', 'Autopilot', 'App']
 BACK = 'Back to all settings'
 CLOSE = 'Close PGRazor settings'
 

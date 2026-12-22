@@ -842,12 +842,12 @@ export const featureGuides = [
     title: 'Map buttons & dock',
     category: 'Interface',
     summary:
-      'Unreleased: Fold the buttons out of R, hold one for its options, or hold R for the dock.',
+      'Unreleased: Fold the buttons out of R, hold one for its options, or hold R for the Home, Automations and Settings tabs.',
     where: 'The R button on the map, and Settings > App > Map buttons.',
     steps: [
       'Tap R to fold the buttons out or in.',
       'Hold a button for its quick options.',
-      'Hold R for the dock with quick switches, shortcuts and running tasks.',
+      'Hold R to open PGRazor. Home has quick switches, shortcuts and running tasks; Automations and Settings are the tabs next to it.',
       'In Settings > App > Map buttons, hide buttons, change their order or show their names.',
     ],
     notes: [

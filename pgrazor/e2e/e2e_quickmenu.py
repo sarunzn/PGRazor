@@ -1,4 +1,4 @@
-"""The quick menu (hold R): its switches, shortcuts and order, and the switch "Dark game menus"."""
+"""The Home tab (hold R): its switches, shortcuts and order, and the switch "Dark game menus"."""
 import re
 import time
 from case import DialogCase
@@ -6,7 +6,7 @@ from e2e_buttons import R
 
 SWITCHES = ('Autopilot', 'Walk speed', 'Auto throw', 'Map tap', 'Shinies only', 'Transfer')
 SHORTCUTS = {'Map': re.compile('^World map'), 'Autowalk': 'Auto-walk', 'Routes': None, 'Feeds': None, 'Favorites': 'Favorites', 'Hotspots': None, 'Teleport': 'Go to coordinates', 'Accounts': None, 'Events': None,
-             'Automations': 'Automation', 'Research': None, 'Hide buttons': 'Hide overlay?', 'Gifts': None, 'Profiles': 'Profiles'}
+             'Automations': 'Daily plan', 'Research': None, 'Hide buttons': 'Hide overlay?', 'Gifts': None, 'Profiles': 'Profiles'}
 
 
 class QuickMenuTests(DialogCase):
@@ -22,7 +22,7 @@ class QuickMenuTests(DialogCase):
 
     def shown(self):
         """The names of all shortcuts, from left to right and from top to bottom."""
-        self.app.scroll_to('All settings'); time.sleep(.5)
+        self.app.scroll_to('walked'); time.sleep(.5)
         names = [n for n in self.app.nodes() if n.desc in (*SHORTCUTS, 'Mini window') and not n.text]
         return [n.desc for n in sorted(names, key=lambda n: (n.box[1], n.box[0]))]
 
@@ -33,7 +33,7 @@ class QuickMenuTests(DialogCase):
             self.assertTrue(self.entry(name), name)
         for name in (*SHORTCUTS, 'Mini window'):
             self.assertTrue(self.app.scroll_to(name), name)
-        for name in ('caught', 'seen', 'PokéStops', 'walked', 'All settings'):
+        for name in ('caught', 'seen', 'PokéStops', 'walked', 'Session stats'):
             self.assertTrue(self.app.scroll_to(name), name)
 
     def test_shortcuts_open_their_dialog(self):
@@ -44,8 +44,8 @@ class QuickMenuTests(DialogCase):
                     self.app.wait(title)
                 self.assertFalse(self.app.crashes())
 
-    def test_all_settings(self):
-        self.open(); self.app.tap(self.app.scroll_to('All settings')); self.app.wait(re.compile('^Search'))
+    def test_settings_tab(self):
+        self.open(); self.app.tap('Settings tab'); self.app.wait(re.compile('^Search settings by'))
 
     def test_map_stays_bright_and_a_tap_outside_closes(self):
         self.app.launch(); r = self.app.wait(R); time.sleep(1); before = self.app.pixel(880, 90)

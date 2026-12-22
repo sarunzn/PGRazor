@@ -1277,6 +1277,7 @@ public final class ShundoSniper {
 
     static String statusText() {
         synchronized (LOCK) {
+            if (!enabled && status.isEmpty() && checked == 0 && recent.isEmpty()) return "Not running";
             StringBuilder b = new StringBuilder();
             if (!status.isEmpty()) b.append(status);
             if (enabled && useLive && !liveNote.isEmpty()) b.append('\n').append(liveNote);

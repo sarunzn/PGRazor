@@ -68,7 +68,7 @@ final class FeatureIcons {
         rows("game", "Show joystick");
         rows("walk", "Idle walking", "Show walking status");
         rows("target", "Game map tap", "Always hit", "Auto ball target", "Catch chance target");
-        rows("radar", "Spawn booster (80 m)", "Area catch", "Area spin", "Shiny Scanner (Experimental)");
+        rows("radar", "Spawn booster (80 m)", "Area catch", "Area spin", "Shiny Scanner");
         rows("clock", "Task history", "Cooldown overlay", "Cooldown history", "Show local time", "Auto-off timer", "Stop on cooldown (estimated)", "Heal timing");
         rows("bolt", "Skip teleport confirmation", "Quick catch", "Faster catch summary", "Skip cutscenes", "Catch speed", "Auto quick attack", "High level threshold");
         rows("gauge", "Count encounters", "Heal threshold", "Limit to 20 FPS", "High CP threshold", "Auto on/off triggers");
@@ -187,7 +187,6 @@ final class FeatureIcons {
         dialogs("heart", Hue.SOCIAL, "Buddy");
         dialogs("gift", Hue.SOCIAL, "Send & Open Gifts");
         dialogs("users", Hue.SOCIAL, "Friends", "Trade");
-        dialogs("play", Hue.AUTO, "Automation");
         dialogs("check", Hue.AUTO, "EZ Button Dailies", "Daily");
         dialogs("clipboard", Hue.AUTO, "Research");
         dialogs("sword", Hue.BATTLE, "Training battles");

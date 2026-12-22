@@ -136,41 +136,35 @@ the system monospace. No font asset is loaded, so text rendering has zero startu
 
 ## 6. Layout
 
+PGRazor has one window: a bottom sheet (`RazorSheet`) over the game. There is no full-screen settings
+screen and no popup with tasks. Do not add a second list of features; add a row or a tile to a tab.
+
 ```
 ┌──────────────────────────────────────────────┐
-│  PGRazor · 0 / 24 h               theme  ×   │  header
-│  v0.1.8                                      │
+│                 game map                     │
 ├──────────────────────────────────────────────┤
-│  ⌕  Search settings                     ×    │  home search field
+│                    ──                        │  pull down to close
+│ ●  Standing still              [⌕] [☀] [✕]  │  header, the same on each tab
+│    New York, United States                   │
+│    40.758000, -73.985500                     │
+│                                              │
+│  the open tab, in one ScrollView             │
+│                                              │
 ├──────────────────────────────────────────────┤
-│  ┌────────────────────────────────────────┐  │
-│  │ ● Starting                    0.0 km/h │  │  telemetry card
-│  │ 37.774900, -122.419400                 │  │
-│  └────────────────────────────────────────┘  │
-│  While you play                              │  group label
-│  ┌────────────────────────────────────────┐  │
-│  │ [icon] Move & map                ›     │  │
-│  │        On: Spoofing, Joystick           │  │  group card
-│  │ [icon] Catch                     ›     │  │
-│  │        12 settings, all off             │  │
-│  └────────────────────────────────────────┘  │
-│  Plays for you                               │
-│  ┌────────────────────────────────────────┐  │
-│  │ [icon] Automations               ›     │  │
-│  └────────────────────────────────────────┘  │
+│    Home        Automations       Settings    │  tab bar
 └──────────────────────────────────────────────┘
 ```
 
-- The settings body is a single `ScrollView`. The header sits above it and never scrolls away.
-  The search field is fixed above the home list; a category page trades it for a back action and
-  the category name, so the header stays compact and the page gains vertical room.
-- Home groups nine pages into three labeled cards: **While you play**, **Plays for you** and
-  **PGRazor**. Each page row says in its hue what is on. A page starts with a hero card: its icon,
-  its name and one sentence on what it is for.
-- Once the home column is at least 560 dp wide, category cards pair into two columns; pairs share
-  a row height, and category pages stay single-column for reading order.
-- Category pages keep their existing sections and rows, restyled. Collapsible sections remain
-  collapsible; the only collapsed-by-default section is **Diagnostics** on Accounts & Backup.
+- **Home** (`QuickMenu`): running tasks with Stop, quick switches, shortcuts, last hour, session stats.
+- **Automations** (`AutomationPanel.TaskList`): every task as a tile, two to a row, by category. A
+  tile says "Running now" or what blocks it. A tap closes the sheet and opens the task's dialog.
+  Reports and Field research follow below.
+- **Settings** (`SettingsPanel`): search, then eight pages in three groups: **While you play**,
+  **Plays for you** and **PGRazor**. Each page row says in its hue what is on. A page starts with a
+  hero card: its icon, its name and one sentence on what it is for. A page opens inside the sheet;
+  its header has a back arrow and the page name, and the movement and place on a second line.
+- Every row of the old screens is listed in `test/settings-rows.json`. A test fails when one is gone.
+- Category pages keep their existing sections and rows. Collapsible sections remain collapsible.
 - Dialogs are rounded surface cards on a dimmed backdrop. Every dialog is built on the shared
   themed context (`SettingsUi.dialogContext`, a `DialogWindow`), which does two things for the whole
   app at once: it holds the stock first frame back until the `OnShowListener` has restyled the
@@ -185,19 +179,19 @@ the system monospace. No font asset is loaded, so text rendering has zero startu
 
 | Component | Behavior |
 | --- | --- |
-| **Header** | PGRazor title with the encounter counter appended when enabled, theme action, close, and the version in mono on a second line. A category page adds a back arrow and replaces the title with the category name. Short landscape windows drop the version line. |
+| **Header** | A dot for the location state, what your location does now, the place name, and the coordinates in mono. Search, theme and close at the right. A settings page shows a back arrow and its name instead. |
+| **Tab bar** | Home, Automations, Settings: icon and name, 52 dp high. The open tab has the automation hue. It hides while the keyboard is open. |
 | **Icon tile** | `IconTile`: a line icon in its hue on a soft square (rows), a soft circle (pages, dialog titles) or a solid fill (on or running). |
 | **Live card** | `LiveCard`: the running task with its icon, count, progress bar, what it does now and Stop. On the map and in the quick menu. |
-| **Task dialog** | `TaskForm`: a short description, then a card with the status and Start/Stop, then the options with icons, pills and explanations. |
-| **Search field** | 48 dp tall, raised fill, magnifier glyph, single-line input, clear button that appears only with text. Fixed at the top of the home screen; category pages show back + title instead. |
-| **Telemetry card** | Status dot, one-line state, synthetic coordinate readout in mono. Refreshed on the existing 100 ms tick with change-guarded text setters. |
+| **Task dialog** | `TaskForm`: the title bar holds the icon, the name, the state below it ("Not running", or what the task does now) and Start or Stop. While the task runs, the icon is filled, the state has the feature's hue, and a count shows as a thin bar. A card below the title shows only when there are more status lines. Do not add a box for an idle state or for counters at zero. |
+| **Search field** | Raised fill, magnifier glyph, single-line input, clear button that appears only with text. Fixed at the top of the Settings tab. |
 | **Group card** | `LinearLayout` with a hairline divider between flat `RowButton`s. Whole card is one surface. |
 | **Row button** | Flat inside a card, raised + bordered outside. Supports `Label: value` accent formatting, 2-line ellipsis, and a 52–56 dp minimum that grows with the font scale. |
 | **Switch row** | Icon tile, label with its explanation, switch right. A tap anywhere on the row switches it. Switch has no text of its own; its track and thumb are tinted from `accent`. |
 | **Action row** | Same as a row button but performs navigation or an action; trailing chevron drawn at 16 dp. |
 | **Pill** | Small floating status readout (cooldown, VGP, berry, counters): surface + border + mono text, 10–12 dp radius. |
-| **Quick menu** | Bottom dock: location status, search and settings; quick switches; feature shortcuts with icon tiles; the running tasks; the last hour. It scrolls when the window is short. |
-| **Task dialog** | The status card with Start and Stop stays at the top; only the options scroll. |
+| **Home tab** | Running tasks, quick switches, feature shortcuts with icon tiles, the last hour and the session stats. |
+| **Task dialog** | The title bar with the state and Start or Stop stays at the top; only the options scroll. |
 | **Launcher** | 44 dp disc with the PGRazor mark and a status dot. Tap to open or fold the map rails (the choice is saved), hold for the quick menu, drag to reposition. In a game menu it waits at 70% size in the top left corner. |
 | **Map overlays** | Status pill at the top centre. Under the side rail, from the left: cooldown and local time, then counters, then the running task card, then cards. Round tools (gym feeder, Keep All, Routes) at the right edge above the game's buttons. All hide in game menus. |
 | **Map rails** | Round 40 dp buttons with 20 dp icons, mounted to the launcher: shortcuts go down, auto modes go to the side. They follow the launcher, turn around near an edge, and shrink to fit. A tap on the launcher slides the buttons out one after another, and back. Hold a button for its menu. A running auto mode has a dark accent fill and a ring that shows its progress. Names beside the buttons are off by default. |
@@ -228,8 +222,8 @@ the system monospace. No font asset is loaded, so text rendering has zero startu
 
 Search is the fastest path to any setting and is the only new interaction added by the redesign.
 
-**Location.** A permanent field pinned above the scrolling body on the Settings home. It is visible as
-soon as the panel opens and stays fixed while the category list scrolls. Category pages trade it for a
+**Location.** A permanent field pinned above the scrolling body on the Settings tab; the search button in the
+header opens it from the other tabs. It stays fixed while the category list scrolls. Category pages trade it for a
 back action and the page title, so the panel never spends more vertical space than it must; clearing or
 leaving a page returns to the same field.
 
@@ -288,17 +282,13 @@ The interface is built for low-end devices and for running over a live game.
 - Four width classes come from the activity configuration, so split-screen and foldables get the
   right one: **COMPACT** under 360 dp (12 dp gutters), **REGULAR** 360–599 (16 dp), **MEDIUM**
   600–839 (20 dp), **EXPANDED** 840+ (24 dp).
-- The content column is capped at **620 dp** on phones, **720 dp** at MEDIUM and **960 dp** at
-  EXPANDED, then centered (`updateContentWidth()`). Category pages stay single-column.
-- Home category cards pair into two columns when the content is at least **560 dp** wide; paired
-  cards share a row height.
+- The sheet is at most **480 dp** wide and **760 dp** high, and at most 82% of the window height, so
+  the map stays visible above it. In a short window (under 480 dp, typically a phone in landscape) and
+  with the keyboard open it uses all the height there is.
+- The sheet follows the UI scale down to 75%. Smaller would make the settings hard to read.
 - Rows wrap to two lines rather than truncating mid-value; switches and chevrons keep a fixed
   trailing position. The session-stats summary moves to two lines, and is omitted on a phone at
   very large font scales where it cannot fit.
-- In a short window (height under 480 dp, typically a phone in landscape) the version line and the
-  Discord footer are hidden so the scrolling body keeps a usable viewport.
-- The quick menu widens with the window class and scrolls inside a viewport capped at 82% of the
-  safe height; the walk speed moves under its label at large font scales.
 - System bar and IME insets are applied to the panel and dialogs, so the search field and buttons
   stay reachable with the keyboard open.
 - Dialog bodies scroll; action rows stay pinned at the bottom of the dialog.
@@ -318,10 +308,12 @@ Stepper, Steps    number rows with - and +; Steps is the pure part (host-JVM tes
 RailOrder         which map buttons show, and their order (pure Java, host-JVM tested)
 RunningTasks, TaskProgress, LiveCard   what runs now, its progress, and its card
 SettingsSearch    pure-Java catalogue, normalization, ranking (host-JVM tested)
-SettingsPanel     shell (header, search, telemetry), home groups, category pages,
+RazorSheet        the one window: header, tabs, size, insets, opening and closing
+AutomationPanel   the task list of the Automations tab
+SettingsPanel     the Settings tab: search, page list, category pages,
                   search index/results/jump, guarded refresh
-Pad               overlays, launcher, joystick, quick menu hosting
-QuickMenu         the bottom dock
+Pad               overlays, launcher, joystick, sheet hosting
+QuickMenu         the Home tab
 FeedTheme         feed/dialog palette — delegates every color and size to SettingsUi
 MapTheme          map chrome and nested dialogs — delegates to SettingsUi
 PreviewActivity   standalone preview of the control surface
